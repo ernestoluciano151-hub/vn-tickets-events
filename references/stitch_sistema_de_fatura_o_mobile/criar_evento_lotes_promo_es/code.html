@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+
+<html lang="pt-PT"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"on-surface-variant":"#45464d","surface-bright":"#f8f9ff","secondary-container":"#316bf3","surface-dim":"#cbdbf5","on-primary":"#ffffff","on-secondary-fixed":"#00174b","surface-tint":"#565e74","secondary":"#0051d5","on-tertiary-container":"#009668","on-tertiary-fixed":"#002113","on-surface":"#0b1c30","on-tertiary-fixed-variant":"#005236","tertiary-fixed":"#6ffbbe","on-secondary":"#ffffff","on-background":"#0b1c30","on-secondary-container":"#fefcff","surface-variant":"#d3e4fe","primary":"#000000","on-primary-fixed":"#131b2e","primary-fixed":"#dae2fd","inverse-surface":"#213145","error-container":"#ffdad6","surface":"#f8f9ff","surface-container-low":"#eff4ff","background":"#f8f9ff","on-tertiary":"#ffffff","secondary-fixed-dim":"#b4c5ff","inverse-on-surface":"#eaf1ff","primary-fixed-dim":"#bec6e0","on-secondary-fixed-variant":"#003ea8","tertiary-container":"#002113","surface-container-lowest":"#ffffff","on-error":"#ffffff","inverse-primary":"#bec6e0","tertiary-fixed-dim":"#4edea3","primary-container":"#131b2e","outline":"#76777d","secondary-fixed":"#dbe1ff","surface-container":"#e5eeff","outline-variant":"#c6c6cd","error":"#ba1a1a","surface-container-high":"#dce9ff","tertiary":"#000000","on-error-container":"#93000a","surface-container-highest":"#d3e4fe","on-primary-fixed-variant":"#3f465c","on-primary-container":"#7c839b"},borderRadius:{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},spacing:{"space-lg":"1.5rem","space-base":"1rem","space-md":"0.75rem","space-xl":"2rem","margin-md":"1.5rem","margin-lg":"2rem","gutter-lg":"1.5rem","space-xs":"0.25rem","space-sm":"0.5rem","space-2xs":"0.125rem","gutter":"1rem","margin":"1rem"},fontFamily:{"body-lg":["Inter"],"currency-display":["Inter"],"label-sm":["Inter"],"headline-sm":["Plus Jakarta Sans"],"currency-tabular":["Inter"],"body-md":["Inter"],"headline-xl-mobile":["Plus Jakarta Sans"],"label-md":["Inter"],"body-sm":["Inter"],"headline-xl":["Plus Jakarta Sans"],"headline-lg":["Plus Jakarta Sans"],"headline-md":["Plus Jakarta Sans"]},fontSize:{"body-lg":["1rem",{"lineHeight":"1.5rem","letterSpacing":"0","fontWeight":"400"}],"currency-display":["1.875rem",{"lineHeight":"2.25rem","letterSpacing":"-0.03em","fontWeight":"700"}],"label-sm":["0.75rem",{"lineHeight":"1rem","letterSpacing":"0.02em","fontWeight":"600"}],"headline-sm":["1.125rem",{"lineHeight":"1.5rem","letterSpacing":"-0.01em","fontWeight":"600"}],"currency-tabular":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"-0.01em","fontWeight":"500"}],"body-md":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"0","fontWeight":"400"}],"headline-xl-mobile":["1.75rem",{"lineHeight":"2.25rem","letterSpacing":"-0.02em","fontWeight":"700"}],"label-md":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"0.005em","fontWeight":"500"}],"body-sm":["0.75rem",{"lineHeight":"1rem","letterSpacing":"0.01em","fontWeight":"400"}],"headline-xl":["2.25rem",{"lineHeight":"2.75rem","letterSpacing":"-0.025em","fontWeight":"700"}],"headline-lg":["1.5rem",{"lineHeight":"2rem","letterSpacing":"-0.02em","fontWeight":"600"}],"headline-md":["1.25rem",{"lineHeight":"1.75rem","letterSpacing":"-0.015em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-space-lg flex items-center justify-between bg-surface-container-lowest"><div class="flex items-center gap-space-sm"><img alt="VN TICKETS &amp; EVENTS Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1WWzusHHz8dGYgNEJcdyuj67gsIu0th96Wd5HSq8-l-kvKgllz4Iwm_oXBKxXHUDrXwBMIZcfYhUg-YhvQRDhunCP_i-aGAZNAOZ_vw7xwWq_czWTNp7JddZRS1M5aQz1F2iQvCYUgFZsdkHU3235jKhMtmcb8iYUvcJAyG0SOAJz4xxbbnEYVODbGlzDEeoZrz9Cpfr1eG2tHlPaoz8_HzQLQ6mSqELRo4HdcL-NFH0w"/><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-on-surface leading-none">VN TICKETS</span><span class="font-label-sm text-label-sm text-on-surface-variant font-medium tracking-wide uppercase">Negócios &amp; Eventos</span></div></div></div><div class="px-space-md py-space-sm"><div class="bg-surface-container-low p-space-sm rounded-xl flex items-center justify-between"><div class="flex items-center gap-space-sm min-w-0"><div class="w-2 h-2 rounded-full bg-secondary shrink-0"></div><div class="flex flex-col min-w-0"><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Evento Selecionado</span><span class="font-label-md text-label-md text-on-surface truncate font-semibold">Tech Summit Lisboa '25</span></div></div><span class="material-symbols-outlined text-on-surface-variant text-[18px]">unfold_more</span></div></div><nav class="flex-1 px-space-md py-space-xs space-y-space-2xs overflow-y-auto" data-active-classes="bg-primary-container text-on-primary font-semibold"><div class="px-space-sm pt-space-xs pb-space-2xs font-label-sm text-label-sm text-on-surface-variant font-semibold uppercase tracking-wider">Operações &amp; Bilhética</div><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="visao-geral-dashboard" href="#"><span class="font-label-md text-label-md">Visão Geral / Dashboard</span></a><a aria-current="page" class="flex items-center px-space-md py-space-sm rounded-xl transition-all bg-primary-container text-on-primary font-semibold" data-path="criar-gerir-eventos" href="#"><span class="font-label-md text-label-md">Criar &amp; Gerir Eventos</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="validacao-check-in-qr" href="#"><span class="font-label-md text-label-md">Validação &amp; Check-in QR</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="lotes-precario" href="#"><span class="font-label-md text-label-md">Lotes &amp; Precário</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="participantes-credenciais" href="#"><span class="font-label-md text-label-md">Participantes &amp; Credenciais</span></a><div class="px-space-sm pt-space-md pb-space-2xs font-label-sm text-label-sm text-on-surface-variant font-semibold uppercase tracking-wider">Receita &amp; Acessos</div><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="leads-vendas-reembolsos" href="#"><span class="font-label-md text-label-md">Leads, Vendas &amp; Reembolsos</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="equipa-portaria-permissoes-qr" href="#"><span class="font-label-md text-label-md">Equipa de Portaria &amp; Permissões QR</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="configuracoes-vn-invoice" href="#"><span class="font-label-md text-label-md">Configurações &amp; VN Invoice</span></a></nav><div class="p-space-md bg-surface-container-low"><div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-lowest"><div class="flex items-center gap-space-sm"><div class="w-2 h-2 rounded-full bg-secondary-container"></div><div class="flex flex-col"><span class="font-label-sm text-label-sm text-on-surface-variant">Sessão Terminal</span><span class="font-label-md text-label-md text-on-surface font-semibold">Portão VIP Norte</span></div></div><span class="material-symbols-outlined text-secondary text-[20px]">sensors</span></div></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 flex items-center justify-between px-space-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex items-center gap-space-lg"><div class="flex items-center gap-space-md bg-surface-container-low px-space-md py-space-xs rounded-xl"><span class="material-symbols-outlined text-on-surface-variant text-[18px]">search</span><input class="bg-transparent text-on-surface placeholder:text-on-surface-variant font-body-md text-body-md focus:outline-none w-64" placeholder="Pesquisar bilhetes, participantes ou pedidos..." type="text"/></div><div class="hidden xl:flex items-center gap-space-lg"><div class="flex items-center gap-space-xs"><span class="font-label-sm text-label-sm text-on-surface-variant">Total Emitidos:</span><span class="font-currency-tabular text-currency-tabular text-on-surface font-semibold">3.840</span></div><div class="flex items-center gap-space-xs"><span class="font-label-sm text-label-sm text-on-surface-variant">Entradas Validadas:</span><span class="font-currency-tabular text-currency-tabular text-secondary font-semibold">2.418</span></div><div class="flex items-center gap-space-xs"><span class="font-label-sm text-label-sm text-on-surface-variant">Taxa Check-in:</span><span class="font-currency-tabular text-currency-tabular text-on-tertiary-container font-semibold">62.9%</span></div></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs"><button class="w-9 h-9 rounded-xl bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" title="Notificações"><span class="material-symbols-outlined text-[20px]">notifications</span></button><button class="w-9 h-9 rounded-xl bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" title="Sincronização em tempo real"><span class="material-symbols-outlined text-[20px]">sync</span></button></div><div class="h-6 w-px bg-surface-container"></div><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><div class="hidden md:flex flex-col"><span class="font-label-md text-label-md text-on-surface font-semibold leading-tight">Vasco Nogueira</span><span class="font-label-sm text-label-sm text-on-surface-variant leading-tight">Organizador Principal</span></div></div></div></header><main class="w-full pt-16 px-space-lg bg-surface"><div class="flex flex-col w-full pb-16 space-y-space-lg">
+<!-- Top Operational Action Bar -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div class="space-y-space-2xs">
+<div class="flex items-center gap-space-xs">
+<span class="inline-flex items-center px-space-xs py-space-2xs rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider font-semibold">Módulo de Produção</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm">· ID Ref: VN-EVT-2025-089</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Criar Novo Evento &amp; Estrutura de Bilhética</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">Configure dados gerais do evento, lotes com gatilhos automáticos e códigos promocionais com regras de desconto.</p>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm self-start lg:self-center">
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-sm bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md rounded-xl transition-all shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">save</span>
+<span>Guardar Rascunho</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-sm bg-surface-container-low hover:bg-surface-container text-secondary font-label-md text-label-md rounded-xl transition-all shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">visibility</span>
+<span>Pré-visualizar na Bilheteira</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-sm bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary font-label-md text-label-md rounded-xl transition-all shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">rocket_launch</span>
+<span>Publicar Evento Imediatamente</span>
+</button>
+</div>
+</div>
+<!-- Stepper / Stage Flow Tabs -->
+<div class="bg-surface-container-lowest p-space-sm rounded-xl shadow-sm overflow-x-auto">
+<div class="flex items-center min-w-[760px] gap-space-sm">
+<!-- Step 1 -->
+<button class="flex-1 flex items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-low transition-all text-left" type="button">
+<div class="w-8 h-8 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-headline-sm text-headline-sm font-bold shrink-0">1</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-secondary font-bold uppercase tracking-wider">Etapa 01</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">Geral &amp; Local</span>
+</div>
+</button>
+<span class="material-symbols-outlined text-outline-variant shrink-0">chevron_right</span>
+<!-- Step 2 -->
+<button class="flex-1 flex items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-lowest hover:bg-surface-container-low transition-all text-left" type="button">
+<div class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center font-headline-sm text-headline-sm font-bold shrink-0">2</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Etapa 02</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">Lotes &amp; Preços</span>
+</div>
+</button>
+<span class="material-symbols-outlined text-outline-variant shrink-0">chevron_right</span>
+<!-- Step 3 -->
+<button class="flex-1 flex items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-lowest hover:bg-surface-container-low transition-all text-left" type="button">
+<div class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center font-headline-sm text-headline-sm font-bold shrink-0">3</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Etapa 03</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">Códigos &amp; Descontos</span>
+</div>
+</button>
+<span class="material-symbols-outlined text-outline-variant shrink-0">chevron_right</span>
+<!-- Step 4 -->
+<button class="flex-1 flex items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-lowest hover:bg-surface-container-low transition-all text-left" type="button">
+<div class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center font-headline-sm text-headline-sm font-bold shrink-0">4</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Etapa 04</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">VN INVOICE Fiscal</span>
+</div>
+</button>
+</div>
+</div>
+<!-- Main Workstation Layout (65% Form Engine / 35% Dynamic Projection Deck) -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+<!-- LEFT COLUMN (65%): Structural Inputs -->
+<div class="xl:col-span-8 flex flex-col space-y-space-lg">
+<!-- Secção A: Dados Fundamentais do Evento -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="w-2.5 h-6 bg-secondary rounded-full"></span>
+<h2 class="font-headline-md text-headline-md text-on-surface font-semibold">Dados Gerais &amp; Localização</h2>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-container-low px-space-sm py-space-2xs text-secondary rounded-full font-semibold">Presencial &amp; Streaming</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md pt-space-xs">
+<!-- Nome do Evento -->
+<div class="md:col-span-2 space-y-space-2xs">
+<label class="font-label-md text-label-md text-on-surface font-semibold">Nome Oficial do Evento *</label>
+<input class="w-full bg-surface-container-low focus:bg-surface-container-lowest text-on-surface px-space-md py-space-sm rounded-xl font-body-md text-body-md focus:outline-none transition-all shadow-sm" placeholder="Ex: Cimeira Global de Tecnologia 2025" type="text" value="Fórum de Liderança, IA &amp; Inovação Estratégica 2025"/>
+</div>
+<!-- Categoria -->
+<div class="space-y-space-2xs">
+<label class="font-label-md text-label-md text-on-surface font-semibold">Categoria de Evento</label>
+<select class="w-full bg-surface-container-low text-on-surface px-space-md py-space-sm rounded-xl font-body-md text-body-md focus:outline-none shadow-sm cursor-pointer">
+<option selected="">Conferência Executiva &amp; C-Level</option>
+<option>Masterclass / Workshop Técnico</option>
+<option>Networking VIP &amp; Investidores</option>
+<option>Festival / Grande Encontro</option>
+</select>
+</div>
+<!-- Capacidade Máxima -->
+<div class="space-y-space-2xs">
+<label class="font-label-md text-label-md text-on-surface font-semibold">Lotação Global Homologada</label>
+<div class="flex items-center bg-surface-container-low rounded-xl px-space-md py-space-sm shadow-sm">
+<input class="w-full bg-transparent text-on-surface font-currency-tabular text-currency-tabular font-bold focus:outline-none" id="totalCapacityInput" type="number" value="1250"/>
+<span class="text-on-surface-variant font-label-sm text-label-sm uppercase font-semibold">Lugares</span>
+</div>
+</div>
+<!-- Data/Hora Início -->
+<div class="space-y-space-2xs">
+<label class="font-label-md text-label-md text-on-surface font-semibold">Início das Sessões</label>
+<input class="w-full bg-surface-container-low text-on-surface px-space-md py-space-sm rounded-xl font-body-md text-body-md focus:outline-none shadow-sm" type="datetime-local" value="2025-10-14T09:00"/>
+</div>
+<!-- Data/Hora Fim -->
+<div class="space-y-space-2xs">
+<label class="font-label-md text-label-md text-on-surface font-semibold">Encerramento &amp; Cocktail</label>
+<input class="w-full bg-surface-container-low text-on-surface px-space-md py-space-sm rounded-xl font-body-md text-body-md focus:outline-none shadow-sm" type="datetime-local" value="2025-10-15T19:30"/>
+</div>
+<!-- Recinto / Venue -->
+<div class="md:col-span-2 space-y-space-2xs">
+<label class="font-label-md text-label-md text-on-surface font-semibold">Recinto / Espaço do Evento</label>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-sm">
+<label class="p-space-sm rounded-xl bg-surface-container-low flex items-start gap-space-sm cursor-pointer shadow-sm">
+<input checked="" class="mt-1 accent-secondary" name="venue_mode" type="radio"/>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-semibold">Centro de Congressos CCB</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Lisboa, Portugal (GMT+0)</span>
+</div>
+</label>
+<label class="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container flex items-start gap-space-sm cursor-pointer shadow-sm">
+<input class="mt-1 accent-secondary" name="venue_mode" type="radio"/>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-semibold">Centro HCTA Talatona</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Luanda, Angola (WAT +1)</span>
+</div>
+</label>
+<label class="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container flex items-start gap-space-sm cursor-pointer shadow-sm">
+<input class="mt-1 accent-secondary" name="venue_mode" type="radio"/>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-semibold">Híbrido Global VN Live</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Presencial + Streaming 4K</span>
+</div>
+</label>
+</div>
+</div>
+</div>
+</div>
+<!-- Secção B: Gestor de Lotes Rápidos & Automação -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm space-y-space-md">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
+<div>
+<div class="flex items-center gap-space-sm">
+<span class="w-2.5 h-6 bg-secondary-container rounded-full"></span>
+<h2 class="font-headline-md text-headline-md text-on-surface font-semibold">Lotes de Bilhetes &amp; Preços</h2>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Configure os lotes com viragem automática imediata após saturação ou término da data.</p>
+</div>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs bg-primary text-on-primary font-label-md text-label-md rounded-xl hover:bg-on-surface-variant transition-all self-start sm:self-auto shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+<span>Adicionar Novo Lote</span>
+</button>
+</div>
+<!-- Lote 01 -->
+<div class="p-space-md rounded-xl bg-surface-container-low space-y-space-sm shadow-sm">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<span class="px-space-xs py-space-2xs rounded bg-surface-container-highest text-secondary font-currency-tabular text-currency-tabular font-bold">Lote 01</span>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Early Bird / Primeiro Acesso</h3>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Venda antecipada com tarifa promocional reduzida</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md">
+<div class="text-right">
+<span class="font-currency-display text-currency-display text-on-surface leading-none font-bold">€ 55<span class="text-label-sm font-normal text-on-surface-variant"> / 48.000 Kz</span></span>
+<p class="font-body-sm text-body-sm text-on-tertiary-container font-semibold">Margem: € 49,50 líq.</p>
+</div>
+<span class="px-space-sm py-space-2xs rounded-full bg-surface-container-highest text-secondary font-label-sm text-label-sm font-bold">Ativo &amp; Aberto</span>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-sm pt-space-xs">
+<div class="bg-surface-container-lowest p-space-sm rounded-xl">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Lotação Máxima</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">300 Bilhetes</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant block mt-space-2xs">24% da capacidade total</span>
+</div>
+<div class="bg-surface-container-lowest p-space-sm rounded-xl">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Regra de Viragem</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Término de Stock</span>
+<span class="font-body-sm text-body-sm text-secondary block mt-space-2xs">Ativa imediatamente Lote 02</span>
+</div>
+<div class="bg-surface-container-lowest p-space-sm rounded-xl">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Validade Temporal</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Até 31 Ago 2025</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant block mt-space-2xs">23:59 GMT Lisboa</span>
+</div>
+</div>
+</div>
+<!-- Lote 02 -->
+<div class="p-space-md rounded-xl bg-surface-container-low space-y-space-sm shadow-sm">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<span class="px-space-xs py-space-2xs rounded bg-surface-container-highest text-on-surface-variant font-currency-tabular text-currency-tabular font-bold">Lote 02</span>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Acesso Geral / Standard Pass</h3>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Acesso total a plenárias, coffee breaks e material de apoio</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md">
+<div class="text-right">
+<span class="font-currency-display text-currency-display text-on-surface leading-none font-bold">€ 85<span class="text-label-sm font-normal text-on-surface-variant"> / 75.000 Kz</span></span>
+<p class="font-body-sm text-body-sm text-on-tertiary-container font-semibold">Margem: € 78,20 líq.</p>
+</div>
+<span class="px-space-sm py-space-2xs rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-semibold">Em Espera</span>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-sm pt-space-xs">
+<div class="bg-surface-container-lowest p-space-sm rounded-xl">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Lotação Máxima</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">800 Bilhetes</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant block mt-space-2xs">64% da capacidade total</span>
+</div>
+<div class="bg-surface-container-lowest p-space-sm rounded-xl">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Gatilho Automático</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Sucessão Dinâmica</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant block mt-space-2xs">Dispara ao esgotar Lote 01</span>
+</div>
+<div class="bg-surface-container-lowest p-space-sm rounded-xl">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Canais Permitidos</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Online &amp; Balcão POS</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant block mt-space-2xs">Multibanco, MB WAY, Express</span>
+</div>
+</div>
+</div>
+<!-- Lote 03 -->
+<div class="p-space-md rounded-xl bg-surface-container-low space-y-space-sm shadow-sm">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<span class="px-space-xs py-space-2xs rounded bg-surface-variant text-secondary font-currency-tabular text-currency-tabular font-bold">Lote 03</span>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">VIP Executive &amp; Lounge Privado</h3>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Lounge executivo, credencial NFC personalizada e almoço com oradores</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md">
+<div class="text-right">
+<span class="font-currency-display text-currency-display text-on-surface leading-none font-bold">€ 220<span class="text-label-sm font-normal text-on-surface-variant"> / 195.000 Kz</span></span>
+<p class="font-body-sm text-body-sm text-on-tertiary-container font-semibold">Margem: € 206,80 líq.</p>
+</div>
+<span class="px-space-sm py-space-2xs rounded-full bg-surface-container-highest text-secondary font-label-sm text-label-sm font-bold">Ativo Limitado</span>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-sm pt-space-xs">
+<div class="bg-surface-container-lowest p-space-sm rounded-xl">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Lotação Restrita</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">150 Bilhetes</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant block mt-space-2xs">12% da capacidade total</span>
+</div>
+<div class="bg-surface-container-lowest p-space-sm rounded-xl">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Hardware de Controlo</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">RFID / NFC Badge</span>
+<span class="font-body-sm text-body-sm text-on-tertiary-container block mt-space-2xs font-semibold">Portão Rápido Prioritário</span>
+</div>
+<div class="bg-surface-container-lowest p-space-sm rounded-xl">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Benefícios Fiscais</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Refeição Incluída</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant block mt-space-2xs">Taxa mista dedutível</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Secção C: Gestor de Códigos Promocionais & Cupões -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm space-y-space-md">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
+<div>
+<div class="flex items-center gap-space-sm">
+<span class="w-2.5 h-6 bg-on-tertiary-container rounded-full"></span>
+<h2 class="font-headline-md text-headline-md text-on-surface font-semibold">Códigos de Promoção &amp; Cupões de Desconto</h2>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Crie vouchers de campanha com teto máximo de resgates e atribuição a lotes específicos.</p>
+</div>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs bg-surface-container-high hover:bg-surface-container text-on-surface font-label-md text-label-md rounded-xl transition-all self-start sm:self-auto shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">high_res</span>
+<span>+ Criar Cupão de Desconto</span>
+</button>
+</div>
+<!-- Formulário Rápido de Novo Cupão -->
+<div class="p-space-md rounded-xl bg-surface-container-low space-y-space-sm shadow-sm">
+<div class="grid grid-cols-1 md:grid-cols-4 gap-space-sm">
+<div class="space-y-space-2xs">
+<label class="font-label-sm text-label-sm text-on-surface font-semibold">Código Promocional</label>
+<input class="w-full bg-surface-container-lowest text-on-surface uppercase font-currency-tabular text-currency-tabular px-space-md py-space-xs rounded-xl font-bold focus:outline-none" type="text" value="INVOICEVIP25"/>
+</div>
+<div class="space-y-space-2xs">
+<label class="font-label-sm text-label-sm text-on-surface font-semibold">Tipo de Desconto</label>
+<select class="w-full bg-surface-container-lowest text-on-surface px-space-md py-space-xs rounded-xl font-body-md text-body-md focus:outline-none cursor-pointer">
+<option selected="">Percentual (%)</option>
+<option>Valor Fixo em Euros (€)</option>
+<option>Valor Fixo em Kwanzas (Kz)</option>
+</select>
+</div>
+<div class="space-y-space-2xs">
+<label class="font-label-sm text-label-sm text-on-surface font-semibold">Valor do Desconto</label>
+<div class="flex items-center bg-surface-container-lowest px-space-md py-space-xs rounded-xl">
+<input class="w-full bg-transparent text-on-surface font-currency-tabular text-currency-tabular font-bold focus:outline-none" type="number" value="25"/>
+<span class="text-on-surface-variant font-label-sm text-label-sm font-bold">% OFF</span>
+</div>
+</div>
+<div class="space-y-space-2xs">
+<label class="font-label-sm text-label-sm text-on-surface font-semibold">Limite de Usos</label>
+<input class="w-full bg-surface-container-lowest text-on-surface font-currency-tabular text-currency-tabular px-space-md py-space-xs rounded-xl focus:outline-none" type="number" value="100"/>
+</div>
+</div>
+<div class="flex flex-wrap items-center justify-between pt-space-xs gap-space-sm text-body-sm text-on-surface-variant">
+<div class="flex items-center gap-space-sm">
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">Lotes Autorizados:</span>
+<span class="px-space-xs py-space-2xs bg-surface-container-lowest rounded text-on-surface text-label-sm font-semibold">Lote 02 - Geral</span>
+<span class="px-space-xs py-space-2xs bg-surface-container-lowest rounded text-on-surface text-label-sm font-semibold">Lote 03 - VIP Executive</span>
+</div>
+<button class="px-space-md py-space-xs bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary rounded-xl font-label-md text-label-md font-medium transition-all shadow-sm" type="button">
+              Registar Parâmetros
+            </button>
+</div>
+</div>
+<!-- Tabela de Cupões Ativos -->
+<div class="overflow-x-auto rounded-xl shadow-sm">
+<table class="w-full text-left bg-surface-container-lowest">
+<thead>
+<tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase">
+<th class="py-space-sm px-space-md">Código</th>
+<th class="py-space-sm px-space-md">Desconto</th>
+<th class="py-space-sm px-space-md">Resgates / Limite</th>
+<th class="py-space-sm px-space-md">Validade</th>
+<th class="py-space-sm px-space-md text-right">Estado</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container font-body-md text-body-md">
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-space-sm px-space-md">
+<span class="font-currency-tabular text-currency-tabular text-secondary font-bold">TECHLEADER30</span>
+<span class="block text-body-sm text-on-surface-variant">Oradores Convidados</span>
+</td>
+<td class="py-space-sm px-space-md font-currency-tabular text-currency-tabular font-semibold">30% OFF</td>
+<td class="py-space-sm px-space-md">
+<div class="flex items-center gap-space-xs">
+<span class="font-currency-tabular text-currency-tabular font-bold">42</span>
+<span class="text-on-surface-variant text-body-sm">/ 50 (84%)</span>
+</div>
+<div class="w-24 bg-surface-container-high h-1.5 rounded-full mt-1 overflow-hidden">
+<div class="bg-secondary h-full rounded-full" style="width: 84%;"></div>
+</div>
+</td>
+<td class="py-space-sm px-space-md text-on-surface-variant text-body-sm">10 Out 2025</td>
+<td class="py-space-sm px-space-md text-right">
+<label class="inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="relative w-9 h-5 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-secondary"></div>
+</label>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-space-sm px-space-md">
+<span class="font-currency-tabular text-currency-tabular text-secondary font-bold">NETWORKING50</span>
+<span class="block text-body-sm text-on-surface-variant">Comunidade Luanda Tech</span>
+</td>
+<td class="py-space-sm px-space-md font-currency-tabular text-currency-tabular font-semibold">€ 20 / 17.500 Kz</td>
+<td class="py-space-sm px-space-md">
+<div class="flex items-center gap-space-xs">
+<span class="font-currency-tabular text-currency-tabular font-bold">18</span>
+<span class="text-on-surface-variant text-body-sm">/ 100 (18%)</span>
+</div>
+<div class="w-24 bg-surface-container-high h-1.5 rounded-full mt-1 overflow-hidden">
+<div class="bg-on-tertiary-container h-full rounded-full" style="width: 18%;"></div>
+</div>
+</td>
+<td class="py-space-sm px-space-md text-on-surface-variant text-body-sm">25 Set 2025</td>
+<td class="py-space-sm px-space-md text-right">
+<label class="inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="relative w-9 h-5 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-secondary"></div>
+</label>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<!-- RIGHT COLUMN (35%): Analytics & Fiscal Deck -->
+<div class="xl:col-span-4 flex flex-col space-y-space-lg">
+<!-- Live Preview Badge of the Public Card -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase font-bold text-on-surface-variant tracking-wider">Amostra na Bilheteira Pública</span>
+<span class="flex items-center gap-1 text-on-tertiary-container font-label-sm text-label-sm font-semibold">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container animate-pulse"></span>
+            Tempo Real
+          </span>
+</div>
+<div class="relative rounded-xl overflow-hidden bg-surface-container-low shadow-sm">
+<img class="w-full h-44 object-cover" data-alt="High-end modern corporate conference auditorium with elegant ambient blue lighting, sleek presentation stage, well-dressed audience in Portugal, sharp professional photography style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCtR_7dTEKjqdm9QK5j1LMVbK685hGRPklFJavljcUA0P6wEIHdYUfqGuVyEvEpBP-Cgbm3UTQnf_W-f9SwEzrtJ-zOtzydKV_uxlrdv2B06-KrEIwCx7FlVtPoGlHNnRFEw7td_G0s_UiqPx0pAw7_ciIKUjoF13WatBb_xV7jjBDekmlL_tjVhMH98fmmgm36O2Cp3ME7B5wbkBOIeMqz2ps2C2gQcTJSeoqs3WGv"/>
+<div class="p-space-md space-y-space-xs">
+<span class="px-space-xs py-space-2xs rounded bg-surface-container text-secondary font-label-sm text-label-sm font-bold">14 &amp; 15 Outubro 2025</span>
+<h4 class="font-headline-sm text-headline-sm text-on-surface font-bold">Fórum de Liderança, IA &amp; Inovação Estratégica</h4>
+<div class="flex items-center gap-space-xs text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-secondary">location_on</span>
+<span>Auditório CCB, Lisboa &amp; Híbrido</span>
+</div>
+<div class="pt-space-xs flex items-center justify-between">
+<div>
+<span class="text-body-sm text-on-surface-variant block">A partir de</span>
+<span class="font-currency-display text-currency-display text-on-surface font-bold">€ 55,00</span>
+</div>
+<span class="px-space-md py-space-xs bg-secondary text-on-secondary rounded-xl font-label-md text-label-md font-semibold">Comprar Bilhete</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Resumo Financeiro Projetado -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="w-2.5 h-6 bg-primary rounded-full"></span>
+<h3 class="font-headline-md text-headline-md text-on-surface font-semibold">Receita Projetada</h3>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-container-low px-space-sm py-space-2xs text-on-surface font-semibold rounded-full">100% Capacidade</span>
+</div>
+<div class="bg-surface-container-low p-space-md rounded-xl space-y-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Faturação Bruta Esperada</span>
+<div class="font-currency-display text-currency-display text-on-surface font-extrabold tracking-tight">
+            € 117.500,00
+          </div>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-semibold">Equivalente a 104.575.000 Kz (Câmbio BNA)</span>
+</div>
+<!-- Metric Bars -->
+<div class="space-y-space-sm">
+<div class="flex justify-between items-center text-body-sm">
+<span class="text-on-surface-variant">Lote 01 (300 × €55)</span>
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">€ 16.500,00</span>
+</div>
+<div class="flex justify-between items-center text-body-sm">
+<span class="text-on-surface-variant">Lote 02 (800 × €85)</span>
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">€ 68.000,00</span>
+</div>
+<div class="flex justify-between items-center text-body-sm">
+<span class="text-on-surface-variant">Lote 03 VIP (150 × €220)</span>
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">€ 33.000,00</span>
+</div>
+</div>
+<!-- SVG Visual Proportional Breakdown Chart -->
+<div class="space-y-space-2xs pt-space-xs">
+<div class="h-3 w-full flex rounded-full overflow-hidden bg-surface-container">
+<div class="h-full bg-secondary-fixed-dim" style="width: 14%;"></div>
+<div class="h-full bg-secondary" style="width: 58%;"></div>
+<div class="h-full bg-primary-container" style="width: 28%;"></div>
+</div>
+<div class="flex justify-between text-body-sm text-on-surface-variant pt-space-2xs">
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary-fixed-dim"></span> Early (14%)</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary"></span> Standard (58%)</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-primary-container"></span> VIP (28%)</span>
+</div>
+</div>
+<div class="p-space-sm rounded-xl bg-surface-container flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Ticket Médio Projetado</span>
+<span class="font-currency-tabular text-currency-tabular text-on-surface font-bold">€ 94,00 / participante</span>
+</div>
+<div class="text-right flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Taxa VN TICKETS (4.2%)</span>
+<span class="font-currency-tabular text-currency-tabular text-error font-semibold">- € 4.935,00</span>
+</div>
+</div>
+</div>
+<!-- Card VN INVOICE Fiscal Compliance -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-secondary text-[24px]">receipt_long</span>
+<h3 class="font-headline-md text-headline-md text-on-surface font-semibold">VN INVOICE Certificado</h3>
+</div>
+<span class="px-space-xs py-space-2xs rounded bg-surface-container-highest text-on-tertiary-container font-label-sm text-label-sm font-bold">SAF-T PT / AO</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          Emissão direta de fatura-recibo com QR Code AT e selo de validação fiscal no exato instante do pagamento.
+        </p>
+<div class="space-y-space-sm">
+<div class="space-y-space-2xs">
+<label class="font-label-sm text-label-sm text-on-surface font-semibold">Jurisdição &amp; Motor Fiscal</label>
+<select class="w-full bg-surface-container-low text-on-surface px-space-md py-space-xs rounded-xl font-body-md text-body-md focus:outline-none cursor-pointer">
+<option selected="">Portugal (Autoridade Tributária - SAF-T PT)</option>
+<option>Angola (AGT - Regime Geral de Faturação)</option>
+<option>Dupla Cobrança EUR/AOA Automática</option>
+</select>
+</div>
+<div class="space-y-space-2xs">
+<label class="font-label-sm text-label-sm text-on-surface font-semibold">Regime de IVA Pré-definido</label>
+<select class="w-full bg-surface-container-low text-on-surface px-space-md py-space-xs rounded-xl font-body-md text-body-md focus:outline-none cursor-pointer">
+<option selected="">Taxa Normal PT (23% incluído no bilhete)</option>
+<option>Taxa Reduzida Cultura PT (6%)</option>
+<option>Isenção Artigo 9º CIVA (Atividade Formativa)</option>
+<option>IVA Angola (14% com retenção na fonte)</option>
+</select>
+</div>
+<div class="p-space-sm rounded-xl bg-surface-container-low flex items-start gap-space-sm">
+<span class="material-symbols-outlined text-on-tertiary-container text-[20px] shrink-0 mt-0.5">verified_user</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface font-bold">Certificação de Software Nº 2891/AT</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Todas as faturas contêm Hash criptográfico e envio assíncrono à autoridade financeira.</span>
+</div>
+</div>
+</div>
+<div class="pt-space-xs">
+<button class="w-full py-space-sm bg-surface-container-high hover:bg-surface-container text-on-surface rounded-xl font-label-md text-label-md font-semibold transition-all shadow-sm" type="button">
+            Ver Configurações Fiscais Avançadas
+          </button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Simple micro-interactions for reactive capacity adjustment
+  document.addEventListener('DOMContentLoaded', () => {
+    const totalInput = document.getElementById('totalCapacityInput');
+    if (totalInput) {
+      totalInput.addEventListener('change', (e) => {
+        const val = parseInt(e.target.value) || 0;
+        if (val < 1250) {
+          console.warn("Atenção: A soma dos lotes atuais ultrapassa a capacidade informada!");
+        }
+      });
+    }
+  });
+</script></main></div></body></html>

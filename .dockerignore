@@ -1,0 +1,15 @@
+# Nunca enviar segredos nem artefactos locais para o contexto de build
+.env
+.env.*
+!.env.example
+.git
+node_modules
+.next
+coverage
+backups
+references
+scripts/dist
+tests
+*.log
+.claude
+tsconfig.tsbuildinfo

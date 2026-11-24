@@ -1,0 +1,71 @@
+# Plano de implementação
+
+Estados: `done` · `in progress` · `todo` · `blocked` (bloqueado por decisão/credencial externa).
+Atualizado: 2026-11-24.
+
+## Fase 0 — Fundações
+
+| Item | Estado | Notas |
+|---|---|---|
+| Auditoria e referências | done | `PROJECT_AUDIT.md` |
+| Docker Compose (PostgreSQL 16, Redis 7) | done | Portas só em 127.0.0.1; Redis `noeviction` + AOF |
+| Geração de `.env` com segredos aleatórios | done | `npm run setup:env` — recusa sobrescrever, nunca imprime |
+| Prisma schema + migrações + constraints SQL | done | CHECK, índices únicos parciais, trigger append-only no ledger |
+| Logger JSON com redação de segredos | done | |
+| Lint, typecheck, testes (Vitest unit + integração) | done | 45 testes |
+| Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
+| Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
+| Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
+| CI (GitHub Actions) | todo | Requer decisão sobre runners e segredos de CI |
+
+## Fase 1 — Fatia vertical (prioridade do prompt mestre)
+
+| Item | Estado | Notas |
+|---|---|---|
+| Registo de organizador + organização (TRIAL 30 dias) | done | Argon2id, password ≥ 12 |
+| Sessões (token opaco, hash em BD, idle 12h, absoluto 7d) | done | ADR-0002 |
+| RBAC por organização | done | ORGANIZER, GATE_CHIEF, GATE_OPERATOR, FINANCE_OFFICER, PARTNER |
+| Isolamento multi-tenant provado por testes | done | Org A não lê/altera dados da Org B |
+| Criar evento, lotes, portarias, publicar | done | Capacidade validada com lock |
+| Bilheteira pública + checkout com reserva | done | Sem overselling (teste com 40 pedidos concorrentes) |
+| Pagamento `mock` com webhook assinado e idempotente | done | ADR-0004 |
+| Emissão de bilhetes com QR assinado (Ed25519) | done | Só o hash do token é guardado |
+| Página de pedido com acesso por token HMAC | done | Cookie HttpOnly por pedido ou link privado `?k=` |
+| Terminal de check-in (manual / leitor / câmara) | done | 1 entrada aceite em 50 leituras concorrentes |
+| Dashboard do evento (vendas, entradas, latência p50/p95) | done | Atualização por polling |
+| Lista de participantes com pesquisa | done | |
+| Ledger append-only (venda) | done | Trigger impede UPDATE/DELETE |
+| Worker da outbox → Redis Pub/Sub | done | At-least-once; libertação de reservas expiradas |
+
+## Fase 2 — Operação de eventos
+
+| Item | Estado | Notas |
+|---|---|---|
+| Gestão de equipa de portaria (convites, papéis) | todo | Ref. `equipa_de_portaria_permiss_es_qr` |
+| Super-admin da plataforma (área separada) | todo | Campo `isSuperAdmin` existe; UI e 2FA pendentes |
+| 2FA (TOTP) para organizadores e super-admin | todo | |
+| Recuperação de password | blocked | Requer fornecedor de email aprovado |
+| Envio de bilhetes por email | blocked | Requer fornecedor de email aprovado |
+| Check-in offline (PWA, assinatura assimétrica, sync) | todo | O formato de QR (Ed25519) já permite validação offline |
+| Tempo real por SSE/WebSocket | todo | Hoje: polling; outbox já publica no Redis |
+| Cupões de desconto | todo | Modelo `DiscountCoupon` existe |
+
+## Fase 3 — Financeiro e pagamentos reais
+
+| Item | Estado | Notas |
+|---|---|---|
+| Reembolsos (fluxo completo) | todo | Modelo `Refund` existe |
+| Carteira / pedidos de levantamento | todo | Modelo `PayoutRequest` existe |
+| Multicaixa Express / referência (AO) | blocked | Requer contrato, documentação oficial e credenciais sandbox |
+| MB WAY / Multibanco / cartão (PT) | blocked | Idem — ver `SERVICE_LANDSCAPE.md` |
+| Faturação certificada (AGT / AT) | blocked | Requer software/fornecedor certificado; **não** declarar conformidade |
+| Subscrições SaaS (planos) | todo | Ref. `planos_subscri_o_saas_per_odo_trial` |
+
+## Fase 4 — Produção
+
+| Item | Estado | Notas |
+|---|---|---|
+| Provisionamento VPS, DNS, TLS | blocked | Requer autorização explícita e acesso |
+| Monitorização / alertas / logs centralizados | todo | |
+| Teste de carga realista (k6) na VPS alvo | todo | Medições locais não são representativas |
+| Backups off-site cifrados + drill periódico | todo | Scripts locais prontos |

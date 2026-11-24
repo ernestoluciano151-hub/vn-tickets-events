@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+
+<html lang="pt-PT"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"error-container":"#ffdad6","secondary-fixed":"#dbe1ff","surface-container-highest":"#d3e4fe","primary-fixed-dim":"#bec6e0","secondary":"#0051d5","on-surface":"#0b1c30","inverse-primary":"#bec6e0","on-tertiary-container":"#009668","on-secondary-fixed":"#00174b","on-primary-fixed-variant":"#3f465c","surface-bright":"#f8f9ff","secondary-fixed-dim":"#b4c5ff","surface-tint":"#565e74","tertiary-container":"#002113","on-tertiary":"#ffffff","inverse-on-surface":"#eaf1ff","surface-variant":"#d3e4fe","primary-container":"#131b2e","on-primary":"#ffffff","on-background":"#0b1c30","surface-container":"#e5eeff","on-secondary":"#ffffff","outline-variant":"#c6c6cd","background":"#f8f9ff","surface-container-low":"#eff4ff","surface-dim":"#cbdbf5","surface-container-high":"#dce9ff","on-primary-fixed":"#131b2e","primary":"#000000","tertiary":"#000000","surface-container-lowest":"#ffffff","on-primary-container":"#7c839b","on-tertiary-fixed-variant":"#005236","tertiary-fixed-dim":"#4edea3","inverse-surface":"#213145","outline":"#76777d","on-surface-variant":"#45464d","surface":"#f8f9ff","tertiary-fixed":"#6ffbbe","on-secondary-fixed-variant":"#003ea8","on-error-container":"#93000a","secondary-container":"#316bf3","on-secondary-container":"#fefcff","primary-fixed":"#dae2fd","on-error":"#ffffff","on-tertiary-fixed":"#002113","error":"#ba1a1a"},borderRadius:{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},spacing:{"margin-md":"1.5rem","gutter-lg":"1.5rem","space-xs":"0.25rem","margin-lg":"2rem","space-lg":"1.5rem","space-sm":"0.5rem","space-xl":"2rem","space-base":"1rem","space-md":"0.75rem","space-2xs":"0.125rem","gutter":"1rem","margin":"1rem"},fontFamily:{"body-md":["Inter"],"label-md":["Inter"],"headline-md":["Plus Jakarta Sans"],"headline-xl-mobile":["Plus Jakarta Sans"],"currency-display":["Inter"],"headline-lg":["Plus Jakarta Sans"],"body-lg":["Inter"],"headline-xl":["Plus Jakarta Sans"],"headline-sm":["Plus Jakarta Sans"],"currency-tabular":["Inter"],"label-sm":["Inter"],"body-sm":["Inter"]},fontSize:{"body-md":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"0","fontWeight":"400"}],"label-md":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"0.005em","fontWeight":"500"}],"headline-md":["1.25rem",{"lineHeight":"1.75rem","letterSpacing":"-0.015em","fontWeight":"600"}],"headline-xl-mobile":["1.75rem",{"lineHeight":"2.25rem","letterSpacing":"-0.02em","fontWeight":"700"}],"currency-display":["1.875rem",{"lineHeight":"2.25rem","letterSpacing":"-0.03em","fontWeight":"700"}],"headline-lg":["1.5rem",{"lineHeight":"2rem","letterSpacing":"-0.02em","fontWeight":"600"}],"body-lg":["1rem",{"lineHeight":"1.5rem","letterSpacing":"0","fontWeight":"400"}],"headline-xl":["2.25rem",{"lineHeight":"2.75rem","letterSpacing":"-0.025em","fontWeight":"700"}],"headline-sm":["1.125rem",{"lineHeight":"1.5rem","letterSpacing":"-0.01em","fontWeight":"600"}],"currency-tabular":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"-0.01em","fontWeight":"500"}],"label-sm":["0.75rem",{"lineHeight":"1rem","letterSpacing":"0.02em","fontWeight":"600"}],"body-sm":["0.75rem",{"lineHeight":"1rem","letterSpacing":"0.01em","fontWeight":"400"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-space-lg flex items-center justify-between bg-surface-container-lowest"><div class="flex items-center gap-space-sm"><img alt="Logótipo completo horizontal para VN TICKETS &amp; EVENTS (Versão de Negócios Eventos): fusão dos perfis duplos espelhados, bilhete/ticket digital com picotado e QR code, cérebro de inteligência e holofotes/palco de eventos, em gradientes modernos de azul elétrico, ciano e âmbar/dourado VIP.. Brand logo. - Primary color: #0f172a - Font: plusJakartaSans - Mode: light - Roundness: rounded-sm" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1WWzusHHz8dGYgNEJcdyuj67gsIu0th96Wd5HSq8-l-kvKgllz4Iwm_oXBKxXHUDrXwBMIZcfYhUg-YhvQRDhunCP_i-aGAZNAOZ_vw7xwWq_czWTNp7JddZRS1M5aQz1F2iQvCYUgFZsdkHU3235jKhMtmcb8iYUvcJAyG0SOAJz4xxbbnEYVODbGlzDEeoZrz9Cpfr1eG2tHlPaoz8_HzQLQ6mSqELRo4HdcL-NFH0w"/><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-on-surface leading-none">VN TICKETS</span><span class="font-label-sm text-label-sm text-on-surface-variant font-medium tracking-wide uppercase">Negócios &amp; Eventos</span></div></div></div><div class="px-space-md py-space-sm"><div class="bg-surface-container-low p-space-sm rounded-xl flex items-center justify-between"><div class="flex items-center gap-space-sm min-w-0"><div class="w-2 h-2 rounded-full bg-secondary shrink-0"></div><div class="flex flex-col min-w-0"><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Evento Selecionado</span><span class="font-label-md text-label-md text-on-surface truncate font-semibold">Tech Summit Lisboa '25</span></div></div><span class="material-symbols-outlined text-on-surface-variant text-[18px]">unfold_more</span></div></div><nav class="flex-1 px-space-md py-space-xs space-y-space-2xs overflow-y-auto" data-active-classes="bg-primary-container text-on-primary font-semibold"><div class="px-space-sm pt-space-xs pb-space-2xs font-label-sm text-label-sm text-on-surface-variant font-semibold uppercase tracking-wider">Operações &amp; Gestão</div><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="visao-geral-dashboard" href="#"><span class="material-symbols-outlined text-[20px]">space_dashboard</span><span class="font-label-md text-label-md">Visão Geral / Dashboard</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="gestao-de-eventos" href="#"><span class="material-symbols-outlined text-[20px]">calendar_month</span><span class="font-label-md text-label-md">Gestão de Eventos</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="validacao-check-in-qr" href="#"><span class="material-symbols-outlined text-[20px]">qr_code_scanner</span><span class="font-label-md text-label-md">Validação &amp; Check-in QR</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="lotes-de-bilhetes-precos" href="#"><span class="material-symbols-outlined text-[20px]">confirmation_number</span><span class="font-label-md text-label-md">Lotes de Bilhetes &amp; Preços</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="participantes-credenciais" href="#"><span class="material-symbols-outlined text-[20px]">badge</span><span class="font-label-md text-label-md">Participantes &amp; Credenciais</span></a><div class="px-space-sm pt-space-md pb-space-2xs font-label-sm text-label-sm text-on-surface-variant font-semibold uppercase tracking-wider">Administração</div><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="financas-vendas" href="#"><span class="material-symbols-outlined text-[20px]">payments</span><span class="font-label-md text-label-md">Finanças &amp; Vendas</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="configuracoes" href="#"><span class="material-symbols-outlined text-[20px]">settings</span><span class="font-label-md text-label-md">Configurações</span></a></nav><div class="p-space-md bg-surface-container-low"><div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-lowest"><div class="flex items-center gap-space-sm"><div class="w-2 h-2 rounded-full bg-secondary-container"></div><div class="flex flex-col"><span class="font-label-sm text-label-sm text-on-surface-variant">Sessão Terminal</span><span class="font-label-md text-label-md text-on-surface font-semibold">Portão VIP Norte</span></div></div><span class="material-symbols-outlined text-secondary text-[20px]">sensors</span></div></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 flex items-center justify-between px-space-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex items-center gap-space-lg"><div class="flex items-center gap-space-md bg-surface-container-low px-space-md py-space-xs rounded-xl"><span class="material-symbols-outlined text-on-surface-variant text-[18px]">search</span><input class="bg-transparent text-on-surface placeholder:text-on-surface-variant font-body-md text-body-md focus:outline-none w-64" placeholder="Pesquisar bilhetes, participantes ou pedidos..." type="text"/></div><div class="hidden xl:flex items-center gap-space-lg"><div class="flex items-center gap-space-xs"><span class="font-label-sm text-label-sm text-on-surface-variant">Total Emitidos:</span><span class="font-currency-tabular text-currency-tabular text-on-surface font-semibold">3.840</span></div><div class="flex items-center gap-space-xs"><span class="font-label-sm text-label-sm text-on-surface-variant">Entradas Validadas:</span><span class="font-currency-tabular text-currency-tabular text-secondary font-semibold">2.418</span></div></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs"><button class="w-9 h-9 rounded-xl bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all"><span class="material-symbols-outlined text-[20px]">notifications</span></button><button class="w-9 h-9 rounded-xl bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all"><span class="material-symbols-outlined text-[20px]">sync</span></button></div><div class="h-6 w-px bg-surface-container"></div><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><div class="hidden md:flex flex-col"><span class="font-label-md text-label-md text-on-surface font-semibold leading-tight">Vasco Nogueira</span><span class="font-label-sm text-label-sm text-on-surface-variant leading-tight">Organizador Principal</span></div></div></div></header><main class="w-full pt-16 px-space-lg bg-surface"><div class="flex flex-col w-full">
+<!-- Operational Status Bar -->
+<div class="mb-space-lg flex flex-col xl:flex-row items-start xl:items-center justify-between gap-space-base bg-surface-container-lowest p-space-md rounded-xl shadow-sm">
+<div class="flex flex-wrap items-center gap-space-md">
+<!-- Portaria Selector Pill -->
+<div class="flex items-center gap-space-sm bg-primary-container px-space-md py-space-xs rounded-lg text-on-primary">
+<span class="material-symbols-outlined text-[20px] text-tertiary-fixed-dim">door_sliding</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-primary-fixed uppercase tracking-wider">Portaria Ativa</span>
+<span class="font-headline-sm text-headline-sm font-semibold tracking-tight">Portaria 01 — Credenciação VIP / Oradores</span>
+</div>
+<button class="ml-space-xs p-1 hover:bg-white/10 rounded transition-colors" title="Trocar terminal">
+<span class="material-symbols-outlined text-[18px]">swap_horiz</span>
+</button>
+</div>
+<!-- Sync Latency Status -->
+<div class="flex items-center gap-space-sm bg-surface-container px-space-md py-space-xs rounded-lg">
+<span class="relative flex h-2.5 w-2.5">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-on-tertiary-container opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-on-tertiary-container"></span>
+</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Sincronização Nuvem</span>
+<span class="font-currency-tabular text-currency-tabular text-on-surface font-semibold">Online • 9.4 ms</span>
+</div>
+</div>
+<!-- Operator on duty -->
+<div class="flex items-center gap-space-sm bg-surface-container px-space-md py-space-xs rounded-lg">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">badge</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Operador de Turno</span>
+<span class="font-label-md text-label-md text-on-surface font-semibold">T1-Vasco Nogueira (#849)</span>
+</div>
+</div>
+</div>
+<!-- Reader Mode & Actions -->
+<div class="flex items-center gap-space-sm w-full xl:w-auto justify-end">
+<div class="flex items-center gap-space-xs bg-surface-container-low p-1 rounded-lg">
+<button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-secondary shadow-sm font-label-md text-label-md font-semibold transition-all" id="btnContinuous">
+<span class="material-symbols-outlined text-[18px]">bolt</span>
+<span>Ultra-Rápido Contínuo</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all" id="btnManualTrigger">
+<span class="material-symbols-outlined text-[18px]">touch_app</span>
+<span>Acionamento Manual</span>
+</button>
+</div>
+<div class="flex items-center gap-space-xs">
+<button class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-all" id="btnAudioToggle" title="Alarme Sonoro Ativo">
+<span class="material-symbols-outlined text-[20px]">volume_up</span>
+</button>
+<button class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-all" id="btnHardwareSync" title="Leitor Ótico USB/BLE Emparelhado">
+<span class="material-symbols-outlined text-[20px] text-on-tertiary-container">barcode_scanner</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Primary Operations Grid: Scanner (Left), Latest Validation Card (Center), Feed/History (Right) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg mb-space-lg items-start">
+<!-- LEFT COLUMN: Optical Scanner + Manual Fallback Input (5 cols) -->
+<div class="lg:col-span-5 flex flex-col gap-space-lg">
+<!-- High-Speed Camera Viewfinder Box -->
+<div class="relative bg-primary-container rounded-xl overflow-hidden p-space-lg flex flex-col items-center justify-between min-h-[380px] shadow-md group">
+<!-- Ambient Radial Glows inspired by brand identity -->
+<div class="absolute -top-24 -left-24 w-64 h-64 bg-secondary/30 rounded-full blur-3xl pointer-events-none"></div>
+<div class="absolute -bottom-24 -right-24 w-64 h-64 bg-tertiary-fixed-dim/20 rounded-full blur-3xl pointer-events-none"></div>
+<!-- Top Bar inside scanner HUD -->
+<div class="w-full flex items-center justify-between z-10">
+<div class="flex items-center gap-space-xs px-2.5 py-1 rounded bg-black/50 backdrop-blur-md">
+<span class="w-2 h-2 rounded-full bg-tertiary-fixed animate-pulse"></span>
+<span class="font-label-sm text-label-sm text-surface-bright uppercase tracking-wider">Sensor Ótico 4K • 60 FPS</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary-fixed-dim font-mono tracking-widest">VN-OPTIC-AUTO</span>
+</div>
+<!-- Central Scanner Reticle & Brand Motif -->
+<div class="relative my-space-base flex items-center justify-center w-64 h-64 z-10">
+<!-- Outer Brackets -->
+<div class="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-secondary-fixed"></div>
+<div class="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-secondary-fixed"></div>
+<div class="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-secondary-fixed"></div>
+<div class="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-secondary-fixed"></div>
+<!-- Animated Sweeping Beam -->
+<div class="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-secondary-fixed-dim via-tertiary-fixed to-secondary-fixed shadow-[0_0_12px_#6ffbbe] animate-[pulse_1.8s_ease-in-out_infinite]"></div>
+<!-- VN Tickets Brand Brain/Ticket Silhouette Glyph from image inspiration -->
+<div class="flex flex-col items-center justify-center p-space-md rounded-xl bg-white/5 backdrop-blur-sm">
+<svg class="w-28 h-28 text-secondary-fixed" fill="none" viewbox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+<!-- Dual head / headset outer contour -->
+<path d="M 32 68 C 26 62 25 45 38 28 C 48 16 72 16 82 28 C 95 45 94 62 88 68 C 84 72 82 82 85 92 C 86 95 80 98 75 98 C 65 98 63 94 60 94 C 57 94 55 98 45 98 C 40 98 34 95 35 92 C 38 82 36 72 32 68 Z" opacity="0.6" stroke="currentColor" stroke-dasharray="3 3" stroke-width="2.5"></path>
+<!-- Headset arc -->
+<path d="M 28 50 C 28 30 42 16 60 16 C 78 16 92 30 92 50" stroke="#dae2fd" stroke-linecap="round" stroke-width="3"></path>
+<rect fill="#0051d5" height="18" rx="4" width="8" x="22" y="48"></rect>
+<rect fill="#0051d5" height="18" rx="4" width="8" x="90" y="48"></rect>
+<!-- Center ticket badge -->
+<rect fill="#131b2e" height="38" rx="4" stroke="#6ffbbe" stroke-width="1.8" width="26" x="47" y="38"></rect>
+<circle cx="60" cy="27" fill="#f59e0b" r="3"></circle>
+<circle cx="47" cy="57" fill="#131b2e" r="3.5"></circle>
+<circle cx="73" cy="57" fill="#131b2e" r="3.5"></circle>
+<rect fill="#0051d5" height="10" rx="1.5" width="16" x="52" y="44"></rect>
+<!-- Barcode slits inside ticket -->
+<line stroke="#dae2fd" stroke-width="1.5" x1="53" x2="53" y1="64" y2="70"></line>
+<line stroke="#dae2fd" stroke-width="1.2" x1="56" x2="56" y1="64" y2="70"></line>
+<line stroke="#dae2fd" stroke-width="2" x1="59" x2="59" y1="64" y2="70"></line>
+<line stroke="#dae2fd" stroke-width="1.5" x1="63" x2="63" y1="64" y2="70"></line>
+<line stroke="#dae2fd" stroke-width="1.2" x1="67" x2="67" y1="64" y2="70"></line>
+</svg>
+<span class="font-label-sm text-label-sm text-surface-variant font-medium tracking-wider uppercase mt-1">Aponte o QR Code</span>
+</div>
+</div>
+<!-- Scanner Footer info -->
+<div class="w-full flex items-center justify-between z-10 pt-space-xs text-primary-fixed-dim">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[16px] text-tertiary-fixed">center_focus_strong</span>
+<span class="font-label-sm text-label-sm">Focagem Automática Contínua Ativa</span>
+</div>
+<span class="font-label-sm text-label-sm font-mono">DISTÂNCIA: 15-35cm</span>
+</div>
+</div>
+<!-- Manual Exception Search Box (Code / NIF / Reservation Locator) -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px] text-secondary">dialpad</span>
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface">Entrada de Exceção Manual</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Teclado / Localizador</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-space-md">
+          Para bilhetes danificados no smartphone do participante, pesquise por código alfanumérico, NIF fiscal ou nome completo.
+        </p>
+<!-- Input with Left Addon -->
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-stretch bg-surface-container-low rounded-lg p-1">
+<div class="flex items-center px-space-md bg-surface-container text-on-surface-variant rounded-md font-label-md text-label-md font-semibold select-none">
+              VN#
+            </div>
+<input class="w-full bg-transparent px-space-md py-space-sm text-on-surface font-headline-sm text-headline-sm font-mono placeholder:text-on-surface-variant/60 focus:outline-none uppercase" id="inputLocator" placeholder="Ex: VN-9842-TS25 ou NIF do titular" type="text"/>
+<button class="px-space-lg bg-primary hover:bg-inverse-surface text-on-primary rounded-md font-label-md text-label-md font-semibold transition-colors flex items-center gap-space-xs" id="btnValidateManual">
+<span class="material-symbols-outlined text-[18px]">verified</span>
+<span>Validar</span>
+</button>
+</div>
+<!-- Quick Virtual Numpad Toggle / Quick Preset Buttons -->
+<div class="grid grid-cols-4 gap-space-xs pt-space-xs">
+<button class="py-2 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-currency-tabular text-currency-tabular font-semibold text-center transition-colors">VIP-ALL</button>
+<button class="py-2 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-currency-tabular text-currency-tabular font-semibold text-center transition-colors">SPEAKERS</button>
+<button class="py-2 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-currency-tabular text-currency-tabular font-semibold text-center transition-colors">SPONSOR</button>
+<button class="py-2 rounded bg-surface-container-highest hover:bg-surface-container-high text-secondary font-label-md text-label-md font-semibold text-center flex items-center justify-center gap-1 transition-colors">
+<span class="material-symbols-outlined text-[16px]">search</span> Mais
+            </button>
+</div>
+</div>
+</div>
+</div>
+<!-- RIGHT/CENTER COLUMN: Validation Result Card & Action Protocol (7 cols) -->
+<div class="lg:col-span-7 flex flex-col gap-space-lg">
+<!-- Primary Success Card: Emerald Flash Theme -->
+<div class="bg-surface-container-lowest rounded-xl shadow-md overflow-hidden transition-all duration-300" id="validationCard">
+<!-- Big Status Indicator Banner -->
+<div class="bg-tertiary-fixed-dim/20 p-space-md px-space-lg flex items-center justify-between">
+<div class="flex items-center gap-space-md">
+<div class="w-12 h-12 rounded-xl bg-on-tertiary-container text-white flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-[32px]">check_circle</span>
+</div>
+<div>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-on-tertiary-container font-semibold uppercase tracking-wider">Validação Instantânea Autorizada</span>
+<span class="text-on-tertiary-container font-currency-tabular text-currency-tabular">• 0.42 seg</span>
+</div>
+<h2 class="font-headline-lg text-headline-lg text-on-surface font-bold tracking-tight">ACESSO AUTORIZADO — BILHETE VÁLIDO</h2>
+</div>
+</div>
+<div class="hidden sm:flex flex-col items-end">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">TOKEN: #VN-88492-OK</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Hoje, 09:42:18</span>
+</div>
+</div>
+<!-- Attendee Profile & Entitlement Inspection -->
+<div class="p-space-lg flex flex-col gap-space-lg">
+<!-- Attendee Identity Header -->
+<div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<div class="relative">
+<img class="w-20 h-20 rounded-xl object-cover shadow-sm" data-alt="Corporate headshot of an executive woman in business attire with soft studio lighting and neutral background, professional conference attendee profile portrait." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAwpg9R3Izi9xxQtB9HN_njXmjGgijQriT9emQlTluB64YVCMwB4NxbHJE5IL-siHpiiitP1ZwPnBDKNbIAnL_IkjpIzL_Z7ie8bI4XmwyCJoiWlZ5B7-QdFwvxxj1CIrF1Ez_XeYgBkAIAOEvV9UfQpQlCgzQfJwriITTXQIRlmnusapIMAJScHP0ETS2Uhf33AEo6NLhDg55130eKFaMnQPf12czc2QkP35LAJl2q"/>
+<div class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-on-tertiary-container text-white flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-[14px]">shield</span>
+</div>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs flex-wrap">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">Dra. Sofia Martins de Carvalho</span>
+<span class="bg-surface-container px-2 py-0.5 rounded text-on-surface font-mono font-label-sm text-label-sm">NIF 239.814.902</span>
+</div>
+<span class="font-body-lg text-body-lg text-on-surface-variant font-medium">Diretora de Inovação • <strong class="text-on-surface">Banco de Fomento &amp; Investimentos</strong></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">sofia.carvalho@bancofomento.pt • +351 912 884 219</span>
+</div>
+</div>
+<!-- VIP Gold Entitlement Badge -->
+<div class="flex md:flex-col items-center md:items-end justify-between w-full md:w-auto bg-amber-500/10 px-space-md py-space-sm rounded-xl">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px] text-amber-600">stars</span>
+<span class="font-headline-sm text-headline-sm font-bold text-amber-700 tracking-tight">PASSE VIP ALL-ACCESS</span>
+</div>
+<span class="font-label-sm text-label-sm text-amber-800 font-semibold tracking-wide uppercase">+ Jantar de Gala &amp; Salão Nobre</span>
+</div>
+</div>
+<!-- Seating & Logistics Matrix -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md p-space-md rounded-xl bg-surface-container-low">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium uppercase tracking-wider">Mesa / Lugar Atribuído</span>
+<div class="flex items-baseline gap-space-xs mt-1">
+<span class="font-headline-md text-headline-md text-on-surface font-bold">Setor A</span>
+<span class="font-body-md text-body-md text-on-surface font-semibold">• Fila 02 • Lugar 14</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Palco Principal Mezanino</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium uppercase tracking-wider">Permissões de Acesso</span>
+<div class="flex items-center gap-space-xs flex-wrap mt-1">
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-secondary font-label-sm text-label-sm font-semibold">Backstage VIP</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-secondary font-label-sm text-label-sm font-semibold">Almoço Networking</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-secondary font-label-sm text-label-sm font-semibold">Parque P1</span>
+</div>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium uppercase tracking-wider">Estado da Credencial Física</span>
+<div class="flex items-center gap-space-xs mt-1 text-on-surface font-semibold font-label-md text-label-md">
+<span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+<span>Pendente de Impressão Térmica</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Impressora Zebra ZD621 Online</span>
+</div>
+</div>
+<!-- Reception Desk Action Protocols -->
+<div class="flex flex-wrap items-center gap-space-sm pt-space-xs">
+<button class="flex-1 min-w-[200px] flex items-center justify-center gap-space-sm bg-primary hover:bg-inverse-surface text-on-primary py-space-md px-space-lg rounded-lg shadow-sm font-label-md text-label-md font-semibold transition-all" id="btnPrintBadge">
+<span class="material-symbols-outlined text-[20px]">print</span>
+<span>Imprimir Credencial / Badge Térmico</span>
+</button>
+<button class="flex items-center justify-center gap-space-sm bg-secondary hover:bg-secondary/90 text-on-secondary py-space-md px-space-lg rounded-lg shadow-sm font-label-md text-label-md font-semibold transition-all" id="btnWelcomeKit">
+<span class="material-symbols-outlined text-[20px]">inventory_2</span>
+<span>Entregar Kit de Boas-Vindas</span>
+</button>
+<button class="flex items-center justify-center gap-space-sm bg-surface-container hover:bg-surface-container-high text-on-surface py-space-md px-space-md rounded-lg font-label-md text-label-md font-semibold transition-all" id="btnCompanion">
+<span class="material-symbols-outlined text-[20px]">group_add</span>
+<span>Registar Acompanhante</span>
+</button>
+<button class="w-11 h-11 bg-surface-container hover:bg-surface-container-high text-on-surface rounded-lg flex items-center justify-center transition-all" id="btnMoreOptions" title="Opções adicionais">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Quick Realtime Scan Verification History (Last 10 Scans) -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-secondary">history</span>
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface">Histórico de Scans em Tempo Real (Últimos Registos)</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">FILTRO: Todos os Portões</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+<th class="py-2.5 px-space-md rounded-l-lg">Timestamp</th>
+<th class="py-2.5 px-space-md">Participante</th>
+<th class="py-2.5 px-space-md">Lote / Tipo</th>
+<th class="py-2.5 px-space-md">Portão</th>
+<th class="py-2.5 px-space-md text-right rounded-r-lg">Resultado</th>
+</tr>
+</thead>
+<tbody class="font-body-md text-body-md text-on-surface" id="scanHistoryBody">
+<!-- Item 1 (Just Scanned) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-2.5 px-space-md font-mono text-on-surface-variant font-currency-tabular text-currency-tabular">09:42:18</td>
+<td class="py-2.5 px-space-md font-semibold">Dra. Sofia Martins de Carvalho</td>
+<td class="py-2.5 px-space-md"><span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 font-label-sm text-label-sm font-semibold">Passe VIP All-Access</span></td>
+<td class="py-2.5 px-space-md text-on-surface-variant font-label-sm text-label-sm">Portaria 01 VIP</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Sucesso (0.4s)
+                  </span>
+</td>
+</tr>
+<!-- Item 2 (Standard Success) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-2.5 px-space-md font-mono text-on-surface-variant font-currency-tabular text-currency-tabular">09:41:52</td>
+<td class="py-2.5 px-space-md font-semibold">Eng. Tiago Mendes Alçada</td>
+<td class="py-2.5 px-space-md"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface font-label-sm text-label-sm font-medium">Orador Convidado</span></td>
+<td class="py-2.5 px-space-md text-on-surface-variant font-label-sm text-label-sm">Portaria 01 VIP</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Sucesso (0.6s)
+                  </span>
+</td>
+</tr>
+<!-- Item 3 (Warning / Duplicate Denied) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors bg-error-container/10">
+<td class="py-2.5 px-space-md font-mono text-error font-currency-tabular text-currency-tabular">09:40:05</td>
+<td class="py-2.5 px-space-md font-semibold text-error">Gonçalo Ramos Pereira</td>
+<td class="py-2.5 px-space-md"><span class="px-2 py-0.5 rounded bg-error-container text-on-error-container font-label-sm text-label-sm font-semibold">Bilhete Geral - 2º Lote</span></td>
+<td class="py-2.5 px-space-md text-on-surface-variant font-label-sm text-label-sm">Torniquete 03 Sul</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-bold">
+<span class="material-symbols-outlined text-[14px]">warning</span> DUPLICADO RECUSADO
+                  </span>
+</td>
+</tr>
+<!-- Item 4 (Success) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-2.5 px-space-md font-mono text-on-surface-variant font-currency-tabular text-currency-tabular">09:39:41</td>
+<td class="py-2.5 px-space-md font-semibold">Mariana Silveira e Castro</td>
+<td class="py-2.5 px-space-md"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface font-label-sm text-label-sm font-medium">Passe Corporate</span></td>
+<td class="py-2.5 px-space-md text-on-surface-variant font-label-sm text-label-sm">Portaria 01 VIP</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Sucesso (0.5s)
+                  </span>
+</td>
+</tr>
+<!-- Item 5 (Cancelled / Revoked) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-2.5 px-space-md font-mono text-on-surface-variant font-currency-tabular text-currency-tabular">09:38:19</td>
+<td class="py-2.5 px-space-md font-semibold text-on-surface-variant line-through">Nuno Miguel Resende</td>
+<td class="py-2.5 px-space-md"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Early Bird Acesso Geral</span></td>
+<td class="py-2.5 px-space-md text-on-surface-variant font-label-sm text-label-sm">Portaria 02 Norte</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">block</span> Cancelado / Reembolsado
+                  </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<!-- Realtime Telemetry Bottom Bar -->
+<div class="bg-surface-container-lowest p-space-md px-space-lg rounded-xl shadow-sm flex flex-col md:flex-row items-center justify-between gap-space-md">
+<div class="flex flex-wrap items-center gap-space-xl">
+<!-- Total Scans -->
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-on-surface">
+<span class="material-symbols-outlined text-[20px]">qr_code_2</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Scans Hoje (Total Evento)</span>
+<span class="font-currency-display text-currency-display text-on-surface font-bold leading-none">1.482</span>
+</div>
+</div>
+<!-- Success Rate -->
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-700">
+<span class="material-symbols-outlined text-[20px]">verified</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Taxa de Sucesso</span>
+<div class="flex items-center gap-1.5 leading-none">
+<span class="font-currency-display text-currency-display text-on-surface font-bold">99.4%</span>
+<span class="font-label-sm text-label-sm text-on-tertiary-container font-semibold">(8 recusados)</span>
+</div>
+</div>
+</div>
+<!-- Average Velocity -->
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-secondary/10 flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[20px]">speed</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Tempo Médio p/ Scan</span>
+<span class="font-currency-display text-currency-display text-secondary font-bold leading-none">0.8s</span>
+</div>
+</div>
+</div>
+<!-- Live Telemetry Status Widget -->
+<div class="flex items-center gap-space-md">
+<div class="hidden xl:flex flex-col text-right">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Base Local SQLite Em Cache</span>
+<span class="font-currency-tabular text-currency-tabular text-on-surface font-semibold">3.840 Registos Sincronizados</span>
+</div>
+<div class="flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-lg">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">VN SPEEDENGINE ACTIVE</span>
+</div>
+</div>
+</div>
+<script>
+    // Micro-interactions for rapid testing at terminal
+    const btnValidateManual = document.getElementById('btnValidateManual');
+    const inputLocator = document.getElementById('inputLocator');
+    const btnPrintBadge = document.getElementById('btnPrintBadge');
+    const btnWelcomeKit = document.getElementById('btnWelcomeKit');
+    const btnAudioToggle = document.getElementById('btnAudioToggle');
+    const scanHistoryBody = document.getElementById('scanHistoryBody');
+
+    // Simulate Badge Print
+    if (btnPrintBadge) {
+      btnPrintBadge.addEventListener('click', () => {
+        const origText = btnPrintBadge.innerHTML;
+        btnPrintBadge.innerHTML = '<span class="material-symbols-outlined text-[20px] animate-spin">refresh</span><span>A Imprimir Badge...</span>';
+        setTimeout(() => {
+          btnPrintBadge.innerHTML = '<span class="material-symbols-outlined text-[20px] text-tertiary-fixed-dim">check</span><span>Badge Impresso com Sucesso!</span>';
+          setTimeout(() => {
+            btnPrintBadge.innerHTML = origText;
+          }, 2500);
+        }, 1200);
+      });
+    }
+
+    // Simulate Welcome Kit delivery
+    if (btnWelcomeKit) {
+      btnWelcomeKit.addEventListener('click', () => {
+        btnWelcomeKit.classList.remove('bg-secondary');
+        btnWelcomeKit.classList.add('bg-on-tertiary-container');
+        btnWelcomeKit.innerHTML = '<span class="material-symbols-outlined text-[20px]">check</span><span>Kit VIP Entregue</span>';
+      });
+    }
+
+    // Manual Locator entry
+    if (btnValidateManual && inputLocator) {
+      btnValidateManual.addEventListener('click', () => {
+        const code = inputLocator.value.trim();
+        if (!code) {
+          inputLocator.focus();
+          return;
+        }
+        
+        // Add item to table
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-surface-container-low/60 transition-colors bg-surface-container-low/30';
+        const now = new Date();
+        const timeStr = now.toTimeString().split(' ')[0];
+
+        tr.innerHTML = `
+          <td class="py-2.5 px-space-md font-mono text-on-surface-variant font-currency-tabular text-currency-tabular">${timeStr}</td>
+          <td class="py-2.5 px-space-md font-semibold">Entrada Manual: ${code}</td>
+          <td class="py-2.5 px-space-md"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface font-label-sm text-label-sm">Validação Balcão</span></td>
+          <td class="py-2.5 px-space-md text-on-surface-variant font-label-sm text-label-sm">Portaria 01 VIP</td>
+          <td class="py-2.5 px-space-md text-right">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 font-label-sm text-label-sm font-semibold">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Aprovado (Manual)
+            </span>
+          </td>
+        `;
+        scanHistoryBody.prepend(tr);
+        inputLocator.value = '';
+      });
+    }
+
+    // Audio toggle
+    if (btnAudioToggle) {
+      btnAudioToggle.addEventListener('click', () => {
+        const icon = btnAudioToggle.querySelector('.material-symbols-outlined');
+        if (icon.innerText === 'volume_up') {
+          icon.innerText = 'volume_off';
+          btnAudioToggle.classList.add('text-error');
+        } else {
+          icon.innerText = 'volume_up';
+          btnAudioToggle.classList.remove('text-error');
+        }
+      });
+    }
+  </script>
+</div></main></div></body></html>

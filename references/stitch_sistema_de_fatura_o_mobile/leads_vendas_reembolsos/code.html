@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+
+<html lang="pt-PT"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"on-surface-variant":"#45464d","surface-bright":"#f8f9ff","secondary-container":"#316bf3","surface-dim":"#cbdbf5","on-primary":"#ffffff","on-secondary-fixed":"#00174b","surface-tint":"#565e74","secondary":"#0051d5","on-tertiary-container":"#009668","on-tertiary-fixed":"#002113","on-surface":"#0b1c30","on-tertiary-fixed-variant":"#005236","tertiary-fixed":"#6ffbbe","on-secondary":"#ffffff","on-background":"#0b1c30","on-secondary-container":"#fefcff","surface-variant":"#d3e4fe","primary":"#000000","on-primary-fixed":"#131b2e","primary-fixed":"#dae2fd","inverse-surface":"#213145","error-container":"#ffdad6","surface":"#f8f9ff","surface-container-low":"#eff4ff","background":"#f8f9ff","on-tertiary":"#ffffff","secondary-fixed-dim":"#b4c5ff","inverse-on-surface":"#eaf1ff","primary-fixed-dim":"#bec6e0","on-secondary-fixed-variant":"#003ea8","tertiary-container":"#002113","surface-container-lowest":"#ffffff","on-error":"#ffffff","inverse-primary":"#bec6e0","tertiary-fixed-dim":"#4edea3","primary-container":"#131b2e","outline":"#76777d","secondary-fixed":"#dbe1ff","surface-container":"#e5eeff","outline-variant":"#c6c6cd","error":"#ba1a1a","surface-container-high":"#dce9ff","tertiary":"#000000","on-error-container":"#93000a","surface-container-highest":"#d3e4fe","on-primary-fixed-variant":"#3f465c","on-primary-container":"#7c839b"},borderRadius:{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},spacing:{"space-lg":"1.5rem","space-base":"1rem","space-md":"0.75rem","space-xl":"2rem","margin-md":"1.5rem","margin-lg":"2rem","gutter-lg":"1.5rem","space-xs":"0.25rem","space-sm":"0.5rem","space-2xs":"0.125rem","gutter":"1rem","margin":"1rem"},fontFamily:{"body-lg":["Inter"],"currency-display":["Inter"],"label-sm":["Inter"],"headline-sm":["Plus Jakarta Sans"],"currency-tabular":["Inter"],"body-md":["Inter"],"headline-xl-mobile":["Plus Jakarta Sans"],"label-md":["Inter"],"body-sm":["Inter"],"headline-xl":["Plus Jakarta Sans"],"headline-lg":["Plus Jakarta Sans"],"headline-md":["Plus Jakarta Sans"]},fontSize:{"body-lg":["1rem",{"lineHeight":"1.5rem","letterSpacing":"0","fontWeight":"400"}],"currency-display":["1.875rem",{"lineHeight":"2.25rem","letterSpacing":"-0.03em","fontWeight":"700"}],"label-sm":["0.75rem",{"lineHeight":"1rem","letterSpacing":"0.02em","fontWeight":"600"}],"headline-sm":["1.125rem",{"lineHeight":"1.5rem","letterSpacing":"-0.01em","fontWeight":"600"}],"currency-tabular":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"-0.01em","fontWeight":"500"}],"body-md":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"0","fontWeight":"400"}],"headline-xl-mobile":["1.75rem",{"lineHeight":"2.25rem","letterSpacing":"-0.02em","fontWeight":"700"}],"label-md":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"0.005em","fontWeight":"500"}],"body-sm":["0.75rem",{"lineHeight":"1rem","letterSpacing":"0.01em","fontWeight":"400"}],"headline-xl":["2.25rem",{"lineHeight":"2.75rem","letterSpacing":"-0.025em","fontWeight":"700"}],"headline-lg":["1.5rem",{"lineHeight":"2rem","letterSpacing":"-0.02em","fontWeight":"600"}],"headline-md":["1.25rem",{"lineHeight":"1.75rem","letterSpacing":"-0.015em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-space-lg flex items-center justify-between bg-surface-container-lowest"><div class="flex items-center gap-space-sm"><img alt="VN TICKETS &amp; EVENTS Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1WWzusHHz8dGYgNEJcdyuj67gsIu0th96Wd5HSq8-l-kvKgllz4Iwm_oXBKxXHUDrXwBMIZcfYhUg-YhvQRDhunCP_i-aGAZNAOZ_vw7xwWq_czWTNp7JddZRS1M5aQz1F2iQvCYUgFZsdkHU3235jKhMtmcb8iYUvcJAyG0SOAJz4xxbbnEYVODbGlzDEeoZrz9Cpfr1eG2tHlPaoz8_HzQLQ6mSqELRo4HdcL-NFH0w"/><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-on-surface leading-none">VN TICKETS</span><span class="font-label-sm text-label-sm text-on-surface-variant font-medium tracking-wide uppercase">Negócios &amp; Eventos</span></div></div></div><div class="px-space-md py-space-sm"><div class="bg-surface-container-low p-space-sm rounded-xl flex items-center justify-between"><div class="flex items-center gap-space-sm min-w-0"><div class="w-2 h-2 rounded-full bg-secondary shrink-0"></div><div class="flex flex-col min-w-0"><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Evento Selecionado</span><span class="font-label-md text-label-md text-on-surface truncate font-semibold">Tech Summit Lisboa '25</span></div></div><span class="material-symbols-outlined text-on-surface-variant text-[18px]">unfold_more</span></div></div><nav class="flex-1 px-space-md py-space-xs space-y-space-2xs overflow-y-auto" data-active-classes="bg-primary-container text-on-primary font-semibold"><div class="px-space-sm pt-space-xs pb-space-2xs font-label-sm text-label-sm text-on-surface-variant font-semibold uppercase tracking-wider">Operações &amp; Bilhética</div><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="visao-geral-dashboard" href="#"><span class="font-label-md text-label-md">Visão Geral / Dashboard</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="criar-gerir-eventos" href="#"><span class="font-label-md text-label-md">Criar &amp; Gerir Eventos</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="validacao-check-in-qr" href="#"><span class="font-label-md text-label-md">Validação &amp; Check-in QR</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="lotes-precario" href="#"><span class="font-label-md text-label-md">Lotes &amp; Precário</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="participantes-credenciais" href="#"><span class="font-label-md text-label-md">Participantes &amp; Credenciais</span></a><div class="px-space-sm pt-space-md pb-space-2xs font-label-sm text-label-sm text-on-surface-variant font-semibold uppercase tracking-wider">Receita &amp; Acessos</div><a aria-current="page" class="flex items-center px-space-md py-space-sm rounded-xl transition-all bg-primary-container text-on-primary font-semibold" data-path="leads-vendas-reembolsos" href="#"><span class="font-label-md text-label-md">Leads, Vendas &amp; Reembolsos</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="equipa-portaria-permissoes-qr" href="#"><span class="font-label-md text-label-md">Equipa de Portaria &amp; Permissões QR</span></a><a class="flex items-center px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="configuracoes-vn-invoice" href="#"><span class="font-label-md text-label-md">Configurações &amp; VN Invoice</span></a></nav><div class="p-space-md bg-surface-container-low"><div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-lowest"><div class="flex items-center gap-space-sm"><div class="w-2 h-2 rounded-full bg-secondary-container"></div><div class="flex flex-col"><span class="font-label-sm text-label-sm text-on-surface-variant">Sessão Terminal</span><span class="font-label-md text-label-md text-on-surface font-semibold">Portão VIP Norte</span></div></div><span class="material-symbols-outlined text-secondary text-[20px]">sensors</span></div></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 flex items-center justify-between px-space-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex items-center gap-space-lg"><div class="flex items-center gap-space-md bg-surface-container-low px-space-md py-space-xs rounded-xl"><span class="material-symbols-outlined text-on-surface-variant text-[18px]">search</span><input class="bg-transparent text-on-surface placeholder:text-on-surface-variant font-body-md text-body-md focus:outline-none w-64" placeholder="Pesquisar bilhetes, participantes ou pedidos..." type="text"/></div><div class="hidden xl:flex items-center gap-space-lg"><div class="flex items-center gap-space-xs"><span class="font-label-sm text-label-sm text-on-surface-variant">Total Emitidos:</span><span class="font-currency-tabular text-currency-tabular text-on-surface font-semibold">3.840</span></div><div class="flex items-center gap-space-xs"><span class="font-label-sm text-label-sm text-on-surface-variant">Entradas Validadas:</span><span class="font-currency-tabular text-currency-tabular text-secondary font-semibold">2.418</span></div><div class="flex items-center gap-space-xs"><span class="font-label-sm text-label-sm text-on-surface-variant">Taxa Check-in:</span><span class="font-currency-tabular text-currency-tabular text-on-tertiary-container font-semibold">62.9%</span></div></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs"><button class="w-9 h-9 rounded-xl bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" title="Notificações"><span class="material-symbols-outlined text-[20px]">notifications</span></button><button class="w-9 h-9 rounded-xl bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" title="Sincronização em tempo real"><span class="material-symbols-outlined text-[20px]">sync</span></button></div><div class="h-6 w-px bg-surface-container"></div><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><div class="hidden md:flex flex-col"><span class="font-label-md text-label-md text-on-surface font-semibold leading-tight">Vasco Nogueira</span><span class="font-label-sm text-label-sm text-on-surface-variant leading-tight">Organizador Principal</span></div></div></div></header><main class="w-full pt-16 px-space-lg bg-surface"><div class="flex flex-col w-full space-y-space-lg pb-space-xl">
+<!-- Top Executive Header -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md pt-space-xs">
+<div class="flex flex-col space-y-space-2xs max-w-3xl">
+<div class="flex items-center gap-space-xs">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm uppercase tracking-wider font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
+          VN INVOICE Real-Time Sync
+        </span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">· Tech Summit Lisboa '25</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight font-bold">
+        Leads Comerciais, Vendas &amp; Gestão de Reembolsos
+      </h1>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+        Supervisione conversões de leads corporativos, aprove ou emita reembolsos parciais/totais com anulação fiscal e nota de crédito automática via VN INVOICE.
+      </p>
+</div>
+<!-- Quick Executive Actions -->
+<div class="flex flex-wrap items-center gap-space-xs shrink-0">
+<button class="flex items-center gap-space-xs px-space-md py-space-sm rounded-xl bg-surface-container-lowest text-on-surface font-label-md text-label-md font-semibold shadow-sm hover:bg-surface-container-low transition-all">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">download</span>
+        Exportar CSV
+      </button>
+<button class="flex items-center gap-space-xs px-space-md py-space-sm rounded-xl bg-surface-container-lowest text-on-surface font-label-md text-label-md font-semibold shadow-sm hover:bg-surface-container-low transition-all">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">splitscreen</span>
+        Lotes em Espera
+      </button>
+<button class="flex items-center gap-space-xs px-space-md py-space-sm rounded-xl bg-primary text-on-primary font-label-md text-label-md font-semibold shadow-md hover:bg-primary-container transition-all">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+        Nova Lead B2B
+      </button>
+</div>
+</div>
+<!-- KPI Metrics Grid (4 Blocks) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
+<!-- Card 1: Gross Sales -->
+<div class="relative overflow-hidden bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col justify-between group hover:shadow-md transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Total Faturado Bruto</span>
+<span class="font-currency-display text-currency-display text-on-surface font-bold mt-space-2xs">€ 321.300</span>
+</div>
+<div class="w-10 h-10 rounded-xl bg-surface-container-low flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[22px]">account_balance_wallet</span>
+</div>
+</div>
+<div class="flex items-center justify-between mt-space-sm pt-space-xs">
+<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">trending_up</span>
+          +14.8% vs. meta
+        </div>
+<!-- Micro inline Sparkline SVG -->
+<svg class="w-20 h-6 text-secondary shrink-0" fill="none" stroke="currentColor" viewbox="0 0 80 24">
+<path d="M1 18 L18 14 L34 19 L50 9 L66 12 L79 3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</div>
+<!-- Card 2: Processed Refunds -->
+<div class="relative overflow-hidden bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col justify-between group hover:shadow-md transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Reembolsos Processados</span>
+<span class="font-currency-display text-currency-display text-on-surface font-bold mt-space-2xs">€ 4.250</span>
+</div>
+<div class="w-10 h-10 rounded-xl bg-surface-container-low flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-[22px]">receipt_long</span>
+</div>
+</div>
+<div class="flex items-center justify-between mt-space-sm pt-space-xs">
+<div class="flex items-center gap-1 font-body-sm text-body-sm text-on-surface-variant">
+<span class="font-semibold text-on-surface">14 pedidos</span>
+<span>(taxa estorno 1.3%)</span>
+</div>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-medium">Saudável</span>
+</div>
+</div>
+<!-- Card 3: Pending Refunds Alert -->
+<div class="relative overflow-hidden bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col justify-between group hover:shadow-md transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Pedidos em Análise</span>
+<div class="flex items-baseline gap-space-xs mt-space-2xs">
+<span class="font-currency-display text-currency-display text-on-surface font-bold">3</span>
+<span class="font-headline-sm text-headline-sm text-on-surface-variant font-medium">urgentes</span>
+</div>
+</div>
+<div class="w-10 h-10 rounded-xl bg-error-container/40 flex items-center justify-center text-error">
+<span class="material-symbols-outlined text-[22px]">pending_actions</span>
+</div>
+</div>
+<div class="flex items-center justify-between mt-space-sm pt-space-xs">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-error animate-ping"></span>
+          Resolução em &lt; 24h
+        </div>
+<span class="font-label-sm text-label-sm text-error font-medium">Prioritário</span>
+</div>
+</div>
+<!-- Card 4: Active B2B Leads -->
+<div class="relative overflow-hidden bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col justify-between group hover:shadow-md transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Leads B2B Ativos</span>
+<span class="font-currency-display text-currency-display text-on-surface font-bold mt-space-2xs">48 Empresas</span>
+</div>
+<div class="w-10 h-10 rounded-xl bg-surface-container-low flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[22px]">corporate_fare</span>
+</div>
+</div>
+<div class="flex items-center justify-between mt-space-sm pt-space-xs">
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">Pipeline: 280 bilhetes</span>
+<span class="font-currency-tabular text-currency-tabular font-bold text-secondary">€ 34.000 pot.</span>
+</div>
+</div>
+</div>
+<!-- Segment Navigation Tabs -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-sm bg-surface-container-lowest p-space-xs rounded-xl shadow-sm">
+<div class="flex items-center gap-space-2xs overflow-x-auto">
+<button class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold transition-all">
+<span class="material-symbols-outlined text-[18px]">replay</span>
+<span>Reembolsos &amp; Estornos</span>
+<span class="ml-1 px-1.5 py-0.2 rounded-full bg-surface text-on-surface text-[11px] font-bold">3 pendentes</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md font-medium transition-all">
+<span class="material-symbols-outlined text-[18px]">point_of_sale</span>
+<span>Transações &amp; Vendas Concluídas</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md font-medium transition-all">
+<span class="material-symbols-outlined text-[18px]">hub</span>
+<span>Leads B2B &amp; Pré-Reservas</span>
+<span class="ml-1 px-1.5 py-0.2 rounded-full bg-secondary-fixed text-on-secondary-fixed text-[11px] font-bold">48</span>
+</button>
+</div>
+<!-- Sub-Filter Controls -->
+<div class="flex items-center gap-space-xs px-space-2xs">
+<div class="flex items-center gap-space-2xs bg-surface-container-low px-space-sm py-1.5 rounded-lg">
+<span class="material-symbols-outlined text-on-surface-variant text-[16px]">filter_list</span>
+<select class="bg-transparent font-label-sm text-label-sm text-on-surface font-medium focus:outline-none cursor-pointer">
+<option>Todos os Motivos</option>
+<option>Incompatibilidade Agenda</option>
+<option>Pagamento Duplicado</option>
+<option>Falha Técnica</option>
+</select>
+</div>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface" title="Recarregar dados">
+<span class="material-symbols-outlined text-[18px]">refresh</span>
+</button>
+</div>
+</div>
+<!-- Central Split View: 65% Table / 35% Action Detail Panel -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md items-start">
+<!-- Left Column (65% -> 8 of 12 cols): Table of Requests -->
+<div class="lg:col-span-8 bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col">
+<div class="px-space-md py-space-sm bg-surface-container-low/50 flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">Pedidos de Estorno em Fila</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-semibold">17 Registos Totais</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Ordenação:</span>
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">Mais Antigos Primeiro</span>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead>
+<tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider h-10">
+<th class="px-space-md font-semibold">Participante / NIF</th>
+<th class="px-space-sm font-semibold">Código / Lote</th>
+<th class="px-space-sm font-semibold text-right">Valor</th>
+<th class="px-space-sm font-semibold">Motivo Declarado</th>
+<th class="px-space-sm font-semibold">Estado</th>
+<th class="px-space-md font-semibold text-right">Ação</th>
+</tr>
+</thead>
+<tbody class="divide-none font-body-md text-body-md">
+<!-- Row 1: Selected active item (Dr. Pedro Alvim) -->
+<tr class="bg-secondary-fixed/30 hover:bg-secondary-fixed/40 transition-colors cursor-pointer">
+<td class="px-space-md py-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-full bg-secondary-container text-on-secondary font-headline-sm text-headline-sm flex items-center justify-center font-bold">
+                    PA
+                  </div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-on-surface font-bold truncate">Dr. Pedro Alvim</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Morais &amp; Associados · NIF 239.814.902</span>
+</div>
+</div>
+</td>
+<td class="px-space-sm py-space-sm">
+<div class="flex flex-col">
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">#VN-7721</span>
+<span class="font-body-sm text-body-sm text-secondary font-medium">VIP Executive</span>
+</div>
+</td>
+<td class="px-space-sm py-space-sm text-right">
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">€ 250,00</span>
+</td>
+<td class="px-space-sm py-space-sm max-w-xs">
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2" title="Conflito de agenda médica internacional para cirurgia de emergência">
+                  Conflito de agenda médica internacional
+                </p>
+<span class="font-label-sm text-label-sm text-on-surface-variant/70">Hoje, 09:14</span>
+</td>
+<td class="px-space-sm py-space-sm">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                  Pendente
+                </span>
+</td>
+<td class="px-space-md py-space-sm text-right">
+<button class="inline-flex items-center px-2.5 py-1 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm font-semibold shadow-sm">
+                  Inspecionar
+                </button>
+</td>
+</tr>
+<!-- Row 2: Cláudia Neves (Duplicação) -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="px-space-md py-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-full bg-surface-container-high text-on-surface font-headline-sm text-headline-sm flex items-center justify-center font-bold">
+                    CN
+                  </div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate">Eng. Cláudia Neves</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Sonangol Digital · NIF 508.991.240</span>
+</div>
+</div>
+</td>
+<td class="px-space-sm py-space-sm">
+<div class="flex flex-col">
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">#VN-4109</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">2x Lote Geral</span>
+</div>
+</td>
+<td class="px-space-sm py-space-sm text-right">
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">€ 190,00</span>
+</td>
+<td class="px-space-sm py-space-sm max-w-xs">
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">
+                  Duplicação acidental de pagamento por MB WAY
+                </p>
+<span class="font-label-sm text-label-sm text-on-surface-variant/70">Ontem, 18:32</span>
+</td>
+<td class="px-space-sm py-space-sm">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                  Pendente
+                </span>
+</td>
+<td class="px-space-md py-space-sm text-right">
+<button class="inline-flex items-center px-2.5 py-1 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container">
+                  Ver
+                </button>
+</td>
+</tr>
+<!-- Row 3: Rui M. Valente (Streaming) -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="px-space-md py-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-full bg-surface-container-high text-on-surface font-headline-sm text-headline-sm flex items-center justify-center font-bold">
+                    RV
+                  </div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate">Rui M. Valente</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Individual · NIF 198.442.318</span>
+</div>
+</div>
+</td>
+<td class="px-space-sm py-space-sm">
+<div class="flex flex-col">
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">#VN-8820</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Passe Streaming</span>
+</div>
+</td>
+<td class="px-space-sm py-space-sm text-right">
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">€ 35,00</span>
+</td>
+<td class="px-space-sm py-space-sm max-w-xs">
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">
+                  Incompatibilidade técnica de conexão à plataforma
+                </p>
+<span class="font-label-sm text-label-sm text-on-surface-variant/70">Ontem, 14:10</span>
+</td>
+<td class="px-space-sm py-space-sm">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                  Pendente
+                </span>
+</td>
+<td class="px-space-md py-space-sm text-right">
+<button class="inline-flex items-center px-2.5 py-1 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container">
+                  Ver
+                </button>
+</td>
+</tr>
+<!-- Row 4: Dra. Teresa Simões (Completed Refund) -->
+<tr class="hover:bg-surface-container-low transition-colors opacity-80 cursor-pointer">
+<td class="px-space-md py-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-full bg-surface-container-high text-on-surface-variant font-headline-sm text-headline-sm flex items-center justify-center font-bold">
+                    TS
+                  </div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate">Dra. Teresa Simões</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Simoes Legal · NIF 510.339.811</span>
+</div>
+</div>
+</td>
+<td class="px-space-sm py-space-sm">
+<div class="flex flex-col">
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">#VN-1044</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Corporate Pack</span>
+</div>
+</td>
+<td class="px-space-sm py-space-sm text-right">
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">€ 400,00</span>
+</td>
+<td class="px-space-sm py-space-sm max-w-xs">
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                  Cancelamento dentro das 48h regulamentares
+                </p>
+<div class="flex items-center gap-1 font-label-sm text-label-sm text-secondary font-semibold">
+<span class="material-symbols-outlined text-[14px]">receipt</span>
+                  NC #NC-2025/112
+                </div>
+</td>
+<td class="px-space-sm py-space-sm">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                  Reembolsado
+                </span>
+</td>
+<td class="px-space-md py-space-sm text-right">
+<button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface font-label-sm text-label-sm font-medium hover:bg-surface-container-high" title="Descarregar Nota de Crédito">
+<span class="material-symbols-outlined text-[14px]">download</span>
+                  PDF
+                </button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination / Summary Footnote -->
+<div class="px-space-md py-space-sm bg-surface-container-low/40 flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>A mostrar 4 de 17 registos</span>
+<div class="flex items-center gap-space-2xs">
+<button class="px-2 py-1 rounded bg-surface-container-lowest shadow-sm text-on-surface font-semibold disabled:opacity-40">Anterior</button>
+<span class="px-2">Página 1 de 5</span>
+<button class="px-2 py-1 rounded bg-surface-container-lowest shadow-sm text-on-surface font-semibold">Próxima</button>
+</div>
+</div>
+</div>
+<!-- Right Column (35% -> 4 of 12 cols): Immediate Action Panel -->
+<div class="lg:col-span-4 bg-surface-container-lowest rounded-xl shadow-md p-space-md flex flex-col space-y-space-md relative">
+<!-- Action Panel Header -->
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<div class="w-8 h-8 rounded-lg bg-error-container/60 flex items-center justify-center text-error font-bold">
+<span class="material-symbols-outlined text-[20px]">security_update_warning</span>
+</div>
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">Ação de Reembolso</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Bilhete #VN-7721 em Análise</span>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-bold">
+          Prioridade 1
+        </span>
+</div>
+<!-- Participant Identity Card -->
+<div class="p-space-sm rounded-xl bg-surface-container-low flex flex-col space-y-space-2xs">
+<div class="flex justify-between items-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-semibold uppercase">Beneficiário</span>
+<span class="font-label-sm text-label-sm text-secondary font-medium">Comprovativo Anexado</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface font-bold">Dr. Pedro Alvim</span>
+<div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm">
+<span>Morais &amp; Associados</span>
+<span class="font-currency-tabular text-currency-tabular font-medium">NIF: 239.814.902</span>
+</div>
+</div>
+<!-- Adjustment & Amount Selector -->
+<div class="space-y-space-2xs">
+<label class="font-label-sm text-label-sm text-on-surface-variant font-semibold">Valor do Reembolso (EUR)</label>
+<div class="flex items-center bg-surface-container-low rounded-xl p-space-xs">
+<span class="px-space-sm font-currency-tabular text-currency-tabular font-bold text-on-surface-variant">€</span>
+<input class="w-full bg-transparent font-currency-display text-currency-display text-on-surface font-bold focus:outline-none" type="text" value="250,00"/>
+<button class="px-space-sm py-1 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container">
+            Total (100%)
+          </button>
+</div>
+<div class="flex items-center justify-between pt-1">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Método de Devolução:</span>
+<span class="font-label-sm text-label-sm text-on-surface font-bold">Multicaixa / Cartão Origem</span>
+</div>
+</div>
+<!-- Crucial Security & Operational Impact Callouts -->
+<div class="space-y-space-xs pt-space-xs">
+<!-- Step 1: Invalidation -->
+<div class="flex items-start gap-space-sm p-space-sm rounded-xl bg-error-container/20">
+<span class="material-symbols-outlined text-error text-[20px] shrink-0 mt-0.5">qr_code_scanner</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-error font-bold">Invalidação Imediata de Acesso</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+              O QR Code no telemóvel e badge físico passam a <strong>INVÁLIDO</strong> na portaria instantaneamente.
+            </p>
+</div>
+</div>
+<!-- Step 2: Fiscal Sync -->
+<div class="flex items-start gap-space-sm p-space-sm rounded-xl bg-secondary-fixed/40">
+<span class="material-symbols-outlined text-secondary text-[20px] shrink-0 mt-0.5">sync_saved_locally</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-secondary font-bold">Emissão Fiscal VN INVOICE</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+              Gera Nota de Crédito retificativa assinada com envio de cópia SAF-T e PDF para o email do comprador.
+            </p>
+</div>
+</div>
+</div>
+<!-- Admin Decision Buttons -->
+<div class="flex flex-col space-y-space-xs pt-space-sm">
+<button class="w-full py-space-sm px-space-md rounded-xl bg-error text-on-error font-label-md text-label-md font-bold shadow-md hover:bg-on-error-container transition-all flex items-center justify-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]">gavel</span>
+          Confirmar Reembolso &amp; Invalidar Bilhete
+        </button>
+<button class="w-full py-space-sm px-space-md rounded-xl bg-surface-container-low text-on-surface font-label-md text-label-md font-semibold hover:bg-surface-container-high transition-all flex items-center justify-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]">cancel</span>
+          Recusar Pedido (com Justificação)
+        </button>
+</div>
+<div class="flex items-center justify-center gap-1 font-body-sm text-body-sm text-on-surface-variant text-center pt-space-2xs">
+<span class="material-symbols-outlined text-[16px] text-secondary">verified_user</span>
+<span>Ação registada no log de auditoria fiscal</span>
+</div>
+</div>
+</div>
+<!-- Bottom Section: B2B Commercial Leads & Pipeline (Bento Grid) -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col space-y-space-md mt-space-md">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-sm">
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-secondary text-[22px]">corporate_fare</span>
+<h2 class="font-headline-md text-headline-md text-on-surface font-bold">
+            Pipeline de Leads Comerciais B2B &amp; Venda em Lote
+          </h2>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant">
+          Contratos e pré-reservas empresariais de grupos corporativos com faturação pendente ou proforma emitida.
+        </p>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Meta Corporativa:</span>
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">€ 50.000 (68% atingido)</span>
+</div>
+</div>
+<!-- 3 Corporate Deal Cards -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+<!-- Lead 1: Banco Atlântico -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col justify-between space-y-space-md relative overflow-hidden group hover:shadow-md transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="px-2 py-0.5 w-fit rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-bold uppercase tracking-wider">
+              Em Fecho (90%)
+            </span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold mt-space-xs">Banco Atlântico</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Luanda / Lisboa Corporate Desk</span>
+</div>
+<div class="w-10 h-10 rounded-xl bg-surface-container-lowest flex items-center justify-center text-secondary font-bold shadow-sm">
+            20x
+          </div>
+</div>
+<div class="flex flex-col space-y-space-2xs py-space-xs">
+<div class="flex justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Tipo de Pacote:</span>
+<span class="font-semibold text-on-surface">20 Passes VIP Executive</span>
+</div>
+<div class="flex justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Volume Estimado:</span>
+<span class="font-currency-tabular text-currency-tabular font-bold text-secondary">€ 5.000,00</span>
+</div>
+<div class="flex justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Estado Fatura:</span>
+<span class="font-medium text-amber-700">Fatura Proforma #PF-881</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs pt-space-xs">
+<button class="flex-1 py-1.5 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm font-semibold hover:bg-primary-container transition-all">
+            Validar &amp; Emitir
+          </button>
+<button class="p-1.5 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface shadow-sm" title="Contactar Gestor da Lead">
+<span class="material-symbols-outlined text-[18px]">mail</span>
+</button>
+</div>
+</div>
+<!-- Lead 2: Deloitte & Associados -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col justify-between space-y-space-md relative overflow-hidden group hover:shadow-md transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="px-2 py-0.5 w-fit rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-bold uppercase tracking-wider">
+              Negociação (65%)
+            </span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold mt-space-xs">Deloitte Portugal</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Tech Consulting Group</span>
+</div>
+<div class="w-10 h-10 rounded-xl bg-surface-container-lowest flex items-center justify-center text-on-surface font-bold shadow-sm">
+            15x
+          </div>
+</div>
+<div class="flex flex-col space-y-space-2xs py-space-xs">
+<div class="flex justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Tipo de Pacote:</span>
+<span class="font-semibold text-on-surface">15 Passes All-Access Tech</span>
+</div>
+<div class="flex justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Volume Estimado:</span>
+<span class="font-currency-tabular text-currency-tabular font-bold text-on-surface">€ 3.375,00</span>
+</div>
+<div class="flex justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Estado Fatura:</span>
+<span class="font-medium text-on-surface-variant">Orçamento Enviado</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs pt-space-xs">
+<button class="flex-1 py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-sm text-label-sm font-semibold hover:bg-surface-container-high shadow-sm transition-all">
+            Enviar Follow-up
+          </button>
+<button class="p-1.5 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface shadow-sm" title="Editar Pré-Reserva">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+</div>
+</div>
+<!-- Lead 3: Sonangol Digital -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col justify-between space-y-space-md relative overflow-hidden group hover:shadow-md transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="px-2 py-0.5 w-fit rounded-full bg-emerald-100 text-emerald-800 font-label-sm text-label-sm font-bold uppercase tracking-wider">
+              Confirmado (Aguard. Pagto)
+            </span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold mt-space-xs">Sonangol E.P.</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Direção de Telecoms &amp; TI</span>
+</div>
+<div class="w-10 h-10 rounded-xl bg-surface-container-lowest flex items-center justify-center text-emerald-700 font-bold shadow-sm">
+            30x
+          </div>
+</div>
+<div class="flex flex-col space-y-space-2xs py-space-xs">
+<div class="flex justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Tipo de Pacote:</span>
+<span class="font-semibold text-on-surface">30 Passes Delegação Global</span>
+</div>
+<div class="flex justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Volume Estimado:</span>
+<span class="font-currency-tabular text-currency-tabular font-bold text-emerald-700">€ 6.000,00</span>
+</div>
+<div class="flex justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Estado Fatura:</span>
+<span class="font-medium text-emerald-800">Transferência Bancária SWIFT</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs pt-space-xs">
+<button class="flex-1 py-1.5 rounded-lg bg-emerald-700 text-on-primary font-label-sm text-label-sm font-semibold hover:bg-emerald-800 transition-all">
+            Confirmar Recebimento
+          </button>
+<button class="p-1.5 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface shadow-sm" title="Descarregar Proforma">
+<span class="material-symbols-outlined text-[18px]">receipt</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Simple interactive feedback for inspection row switches
+  document.addEventListener('DOMContentLoaded', () => {
+    const rows = document.querySelectorAll('tbody tr');
+    rows.forEach(row => {
+      row.addEventListener('click', () => {
+        rows.forEach(r => r.classList.remove('bg-secondary-fixed/30', 'bg-secondary-fixed/40'));
+        row.classList.add('bg-secondary-fixed/30');
+      });
+    });
+  });
+</script></main></div></body></html>

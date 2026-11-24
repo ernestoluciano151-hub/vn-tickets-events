@@ -1,0 +1,56 @@
+# Arquitetura
+
+## Visão geral
+
+**Monólito modular** em Next.js 16 (App Router), uma base de dados PostgreSQL 16 e Redis 7 auxiliar, atrás de Nginx numa VPS. Um processo web e um worker (outbox). Escala vertical primeiro; os módulos têm fronteiras claras para permitir extração futura se for justificada por dados.
+
+```
+ Browser ──HTTPS──▶ Nginx ──▶ Next.js (app)  ──▶ PostgreSQL (fonte de verdade)
+                              │   ▲                  ▲
+                              │   └── Redis ◀────────┤ (rate limit, Pub/Sub)
+ Gateway ──webhook assinado──▶│                      │
+                              └─ outbox_events ──▶ Worker ──▶ Redis Pub/Sub
+```
+
+## Módulos (`src/modules`)
+
+| Módulo | Responsabilidade |
+|---|---|
+| `identity` | Utilizadores, organizações, membros, papéis/permissões, sessões, Argon2id. |
+| `events` | Eventos, lotes de bilhetes, portarias; publicação; bilheteira pública. |
+| `ticketing` | Checkout, reservas de stock, preços, emissão de bilhetes, tokens QR, acesso ao pedido. |
+| `payments` | Interface `PaymentGateway`, adaptador `mock`, registo, webhooks, confirmação de pagamento, ledger. |
+| `checkin` | Validação de bilhetes, logs de leitura, métricas do evento, participantes. |
+
+Cada módulo tem `domain/` (regras puras, sem I/O), `application/` (casos de uso, transações) e `infrastructure/` (adaptadores). Código partilhado em `src/shared/` (dinheiro, erros, tempo, validação, BD, Redis, logger, crypto, UI).
+
+## Princípios e invariantes
+
+- **Dinheiro:** `BigInt` em unidades mínimas + moeda ISO 4217 (`EUR`, `AOA`). Sem `float`. Formatação via `Intl`.
+- **Multi-tenancy:** todas as queries de backoffice filtram por `organizationId` do contexto de sessão (servidor). IDs vindos do cliente nunca dão acesso sem esse filtro. Testes provam o isolamento.
+- **Autorização:** `requireAuth(permission)` em páginas/ações; `assertCan` nos casos de uso. Papéis em `identity/domain/permissions.ts`.
+- **Stock:** reserva por `UPDATE ... WHERE quantity_sold + quantity_reserved + q <= quantity_total`, com `CHECK` na tabela. Sem locks de aplicação.
+- **Check-in:** `UPDATE tickets SET status='CHECKED_IN' WHERE id=$1 AND status='VALID'` + índice único parcial (um `ACCEPTED` por bilhete). Todas as tentativas ficam em `checkin_logs`. Redis **não** participa na decisão (ADR-0003).
+- **Pagamentos:** o estado "pago" só muda por webhook verificado (assinatura + janela temporal + deduplicação por `(provider, externalEventId)`), nunca pelo redirect do browser. Valor e moeda são comparados com o pedido; divergências → `PAYMENT_REVIEW`.
+- **Ledger:** append-only (trigger SQL bloqueia `UPDATE`/`DELETE`), chave única `(type, referenceType, referenceId)` para idempotência.
+- **Outbox:** factos de negócio e eventos de domínio na mesma transação; o worker publica no Redis (at-least-once).
+- **QR:** `VN1.<payload>.<assinatura Ed25519>`; guarda-se apenas `sha256` do token; `qrVersion` permite revogar/rodar. Compatível com validação offline futura (chave pública no dispositivo).
+- **Auditoria:** `audit_logs` para ações sensíveis (login, criação de evento, publicação, pagamentos).
+
+## Segurança HTTP
+
+CSP com nonce por pedido (`src/proxy.ts`), HSTS em produção, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` (câmara só em `self`). Cookies `HttpOnly`, `SameSite=Lax`, `Secure` em produção (`__Host-` para a sessão). Rate limiting em Redis com fallback em memória. Ver ADR-0005.
+
+## Dados (principais tabelas)
+
+`organizations`, `users`, `memberships`, `sessions`, `events`, `ticket_batches`, `orders`, `order_items`, `payments`, `tickets`, `gates`, `devices`, `checkin_logs`, `refunds`, `ledger_entries`, `payout_requests`, `discount_coupons`, `webhook_events`, `audit_logs`, `outbox_events`. Esquema em `prisma/schema.prisma`; constraints adicionais na migração inicial.
+
+## Processos
+
+- **app** — `node server.js` (Next standalone), porta 3000 em 127.0.0.1.
+- **worker** — `node scripts/dist/outbox-worker.cjs`; uma única instância (ADR-0006).
+- **migrate** — `prisma migrate deploy`, one-shot antes de cada deploy.
+
+## Decisões
+
+Ver `docs/decisions/` (ADR-0001 a ADR-0006).

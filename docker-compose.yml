@@ -1,0 +1,139 @@
+# VN TICKETS & EVENTS — serviços de infraestrutura
+#
+# Desenvolvimento:   docker compose up -d postgres redis
+# Produção (VPS):    docker compose --profile app up -d --build
+#
+# PostgreSQL e Redis NUNCA são publicados em interfaces públicas: o bind é feito
+# apenas em 127.0.0.1 (acesso administrativo/local). Em produção, a aplicação
+# fala com eles pela rede Docker interna `backend`.
+# Valores sensíveis vêm do ficheiro `.env` (não versionado). Ver `.env.example`.
+
+name: vn-tickets
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB em falta}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER em falta}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD em falta}
+      # Cria a base de dados de testes apenas quando explicitamente pedido (dev/CI).
+      POSTGRES_CREATE_TEST_DB: ${POSTGRES_CREATE_TEST_DB:-false}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-55432}:5432"
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Tuning conservador: ajustar à RAM real da VPS (ver docs/DEPLOYMENT.md).
+    command:
+      - postgres
+      - -c
+      - max_connections=${POSTGRES_MAX_CONNECTIONS:-100}
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS:-256MB}
+      - -c
+      - log_min_duration_statement=${POSTGRES_LOG_MIN_DURATION_MS:-500}
+    deploy:
+      resources:
+        limits:
+          memory: ${POSTGRES_MEMORY_LIMIT:-1g}
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD em falta}
+    # `noeviction`: o Redis guarda contadores de rate limiting e coordenação.
+    # Não pode remover chaves silenciosamente (allkeys-lru foi rejeitado — ver ADR-0003).
+    command:
+      - sh
+      - -c
+      - >
+        exec redis-server
+        --requirepass "$$REDIS_PASSWORD"
+        --appendonly yes
+        --maxmemory ${REDIS_MAXMEMORY:-256mb}
+        --maxmemory-policy noeviction
+    volumes:
+      - redisdata:/data
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-56379}:6379"
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Aplicação Next.js (instância única — ver ADR-0006). Só arranca com --profile app.
+  app:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    image: vn-tickets-app:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports:
+      # Nginx no host faz proxy para 127.0.0.1:3000. Nunca expor diretamente.
+      - "127.0.0.1:${APP_HOST_PORT:-3000}:3000"
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Worker da outbox (publicação de eventos para o dashboard em tempo real).
+  worker:
+    profiles: ["app"]
+    image: vn-tickets-app:local
+    restart: unless-stopped
+    env_file: .env
+    command: ["node", "scripts/dist/outbox-worker.cjs"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [backend]
+
+  # Migrações one-shot: `docker compose --profile app run --rm migrate` (antes de subir app/worker).
+  migrate:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrate
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [backend]
+    restart: "no"
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:

@@ -1,0 +1,52 @@
+# VN TICKETS & EVENTS
+
+SaaS multi-tenant de eventos, bilhética, check-in e pagamentos (Angola e Portugal).
+Monólito modular em Next.js 16 + PostgreSQL 16 + Redis 7.
+
+> Estado: fatia vertical funcional em **modo de pagamentos simulado** (`PAYMENTS_MODE=mock`). Sem gateways reais, sem envio de emails, sem faturação certificada. Ver `docs/IMPLEMENTATION_PLAN.md`.
+
+## Arranque local
+
+Requisitos: Node ≥ 22 (recomendado LTS), Docker.
+
+```bash
+npm install
+npm run setup:env                 # gera .env com segredos aleatórios (não sobrescreve)
+docker compose up -d postgres redis
+npm run db:migrate
+npm run db:seed                   # dados fictícios (@demo.test); password em SEED_DEMO_PASSWORD no .env
+npm run dev                       # http://localhost:3000
+npm run worker:outbox             # opcional, noutro terminal
+```
+
+Fluxo de demonstração: `/` → evento "Summit de Negócios Demo" → comprar → aprovar pagamento simulado → página do pedido com QR → entrar em `/entrar` como `organizador@demo.test` → **Validação & Check-in** → introduzir o código `TK-…` do bilhete.
+
+## Verificações
+
+```bash
+npm run lint
+npm run typecheck
+npm test                          # unit + integração (usa a base vntickets_test)
+npm run build
+```
+
+## Estrutura
+
+```
+src/app/            rotas (public, auth, backoffice, api)
+src/modules/        identity · events · ticketing · payments · checkin
+src/shared/         domínio partilhado, infraestrutura, UI
+prisma/             schema, migrações, seed (só dev)
+scripts/            setup-env, worker da outbox, backup/restauro
+deploy/             init do PostgreSQL, modelo Nginx
+docs/               auditoria, plano, arquitetura, ADRs, integrações, implantação
+references/         protótipos visuais Stitch (não versionados em zip)
+```
+
+## Documentação
+- [Auditoria](docs/PROJECT_AUDIT.md) · [Plano](docs/IMPLEMENTATION_PLAN.md) · [Arquitetura](docs/ARCHITECTURE.md)
+- [Decisões (ADR)](docs/decisions/) · [Pagamentos](docs/integrations/payments.md) · [Implantação](docs/DEPLOYMENT.md)
+- [Serviços externos](docs/SERVICE_LANDSCAPE.md) · [Critérios de avaliação](docs/SERVICE_EVALUATION.md)
+
+## Segurança
+Nunca versionar `.env`, chaves ou backups. Reportar vulnerabilidades em privado ao responsável do projeto.

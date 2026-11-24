@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+/*
+ * VN TICKETS — Design System "Liquid Glass" sobre a base FaturaFlow
+ * (references/stitch_sistema_de_fatura_o_mobile/faturaflow/DESIGN.md).
+ * Tokens: superfícies azuladas frias, azul de ação #2563EB, navy estrutural #0F172A,
+ * semântica financeira esmeralda/âmbar/rosa, ouro VIP. Contraste mínimo WCAG AA.
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Superfícies */
+  --color-surface: #f8f9ff;
+  --color-surface-lowest: #ffffff;
+  --color-surface-low: #eff4ff;
+  --color-surface-container: #e5eeff;
+  --color-surface-high: #dce9ff;
+  --color-surface-highest: #d3e4fe;
+  --color-on-surface: #0b1c30;
+  --color-on-surface-variant: #45464d;
+  --color-muted: #64748b;
+  --color-outline: #76777d;
+  --color-outline-variant: #c6c6cd;
+  --color-divider: #e2e8f0;
+
+  /* Marca e ação */
+  --color-navy: #0f172a;
+  --color-navy-2: #1e293b;
+  --color-brand: #2563eb;
+  --color-brand-dark: #1d4ed8;
+  --color-brand-soft: #dbe1ff;
+  --color-cyan: #38bdf8;
+
+  /* Semântica */
+  --color-success: #10b981;
+  --color-success-ink: #047857;
+  --color-success-bg: #ecfdf5;
+  --color-success-line: #a7f3d0;
+  --color-warning: #f59e0b;
+  --color-warning-ink: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-warning-line: #fde68a;
+  --color-danger: #ef4444;
+  --color-danger-ink: #b91c1c;
+  --color-danger-bg: #fef2f2;
+  --color-danger-line: #fecaca;
+  --color-vip: #d4a843;
+  --color-vip-ink: #92400e;
+
+  --radius-glass: 1.25rem;
+
+  --shadow-glass: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+  --shadow-lift: 0 4px 6px -1px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.04);
+  --shadow-focus: 0 0 0 3px rgb(37 99 235 / 0.22);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-surface);
+    color: var(--color-on-surface);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Vidro: blur moderado; em dispositivos sem suporte cai para superfície opaca. */
+  .glass {
+    background: rgb(255 255 255 / 0.82);
+    border: 1px solid rgb(255 255 255 / 0.6);
+    box-shadow: var(--shadow-glass);
+    border-radius: var(--radius-glass);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .glass {
+      background: rgb(255 255 255 / 0.72);
+      backdrop-filter: blur(16px) saturate(140%);
+    }
+  }
+  .glass-dark {
+    background: rgb(15 23 42 / 0.88);
+    border: 1px solid rgb(148 163 184 / 0.18);
+    border-radius: var(--radius-glass);
+    color: #f8fafc;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "zero" 1;
+  }
+  .label-caps {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+}
