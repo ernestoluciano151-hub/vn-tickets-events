@@ -46,3 +46,14 @@ export const ROLE_LABELS: Record<OrgRole, string> = {
   FINANCE_OFFICER: "Responsável Financeiro",
   PARTNER: "Parceiro",
 };
+
+export const ROLE_DESCRIPTIONS: Record<OrgRole, string> = {
+  ORGANIZER: "Acesso total: eventos, vendas, equipa e finanças.",
+  GATE_CHIEF: "Supervisiona portarias: check-in, participantes e métricas do evento.",
+  GATE_OPERATOR: "Apenas validação de bilhetes no terminal de check-in.",
+  FINANCE_OFFICER: "Pedidos, receitas, reembolsos e levantamentos.",
+  PARTNER: "Consulta de eventos (parceiros e patrocinadores).",
+};
+
+/** Papéis que podem ser limitados a uma portaria específica. */
+export const GATE_SCOPED_ROLES: readonly OrgRole[] = ["GATE_CHIEF", "GATE_OPERATOR"];

@@ -12,6 +12,8 @@ export interface AuthContext {
   readonly organizationId: string;
   readonly organizationName: string;
   readonly role: OrgRole;
+  /** Portaria atribuída ao membro (null = todas as portarias da organização). */
+  readonly assignedGateId: string | null;
   readonly sessionId: string;
 }
 

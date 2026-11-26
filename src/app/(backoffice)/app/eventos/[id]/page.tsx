@@ -8,7 +8,7 @@ import { formatDateRange, formatInZone } from "@/shared/domain/time";
 import { db } from "@/shared/infrastructure/db";
 import { BATCH_STATUS, CHECKIN_RESULT, EVENT_STATUS, fmtInt, fmtMoney } from "@/shared/ui/format";
 import { ButtonLink, Card, CardHeader, EmptyState, KpiCard, PageHeader, ProgressBar, StatusPill } from "@/shared/ui/primitives";
-import { AutoRefresh } from "../../auto-refresh";
+import { LiveRefresh } from "../../live-refresh";
 import { BatchStatusButtons, CreateBatchForm, CreateGateForm, PublishButton } from "../forms";
 
 export const metadata = { title: "Evento" };
@@ -31,13 +31,13 @@ export default async function EventDashboardPage({ params }: { params: Promise<{
 
   return (
     <>
-      <AutoRefresh intervalMs={10_000} />
       <PageHeader
         eyebrow="Visão geral do evento"
         title={event.title}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <StatusPill tone={st.tone}>{st.label}</StatusPill>
+            <LiveRefresh eventId={event.id} />
             <span>{formatDateRange(event.startsAt, event.endsAt, event.timezone)}</span>
             <span aria-hidden>·</span>
             <span>

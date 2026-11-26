@@ -1,7 +1,7 @@
 # Plano de implementação
 
 Estados: `done` · `in progress` · `todo` · `blocked` (bloqueado por decisão/credencial externa).
-Atualizado: 2026-11-24.
+Atualizado: 2026-11-25.
 
 ## Fase 0 — Fundações
 
@@ -32,7 +32,7 @@ Atualizado: 2026-11-24.
 | Emissão de bilhetes com QR assinado (Ed25519) | done | Só o hash do token é guardado |
 | Página de pedido com acesso por token HMAC | done | Cookie HttpOnly por pedido ou link privado `?k=` |
 | Terminal de check-in (manual / leitor / câmara) | done | 1 entrada aceite em 50 leituras concorrentes |
-| Dashboard do evento (vendas, entradas, latência p50/p95) | done | Atualização por polling |
+| Dashboard do evento (vendas, entradas, latência p50/p95) | done | Tempo real por SSE (ADR-0008) |
 | Lista de participantes com pesquisa | done | |
 | Ledger append-only (venda) | done | Trigger impede UPDATE/DELETE |
 | Worker da outbox → Redis Pub/Sub | done | At-least-once; libertação de reservas expiradas |
@@ -41,13 +41,14 @@ Atualizado: 2026-11-24.
 
 | Item | Estado | Notas |
 |---|---|---|
-| Gestão de equipa de portaria (convites, papéis) | todo | Ref. `equipa_de_portaria_permiss_es_qr` |
+| Gestão de equipa de portaria (convites, papéis) | done | ADR-0007 — convites de uso único (link/QR), funções, portaria atribuída imposta no servidor, suspensão, remoção, terminar sessões |
+| PIN de turno / emparelhamento de terminais | todo | Depende do check-in offline (modelo `Device`) |
 | Super-admin da plataforma (área separada) | todo | Campo `isSuperAdmin` existe; UI e 2FA pendentes |
 | 2FA (TOTP) para organizadores e super-admin | todo | |
 | Recuperação de password | blocked | Requer fornecedor de email aprovado |
 | Envio de bilhetes por email | blocked | Requer fornecedor de email aprovado |
 | Check-in offline (PWA, assinatura assimétrica, sync) | todo | O formato de QR (Ed25519) já permite validação offline |
-| Tempo real por SSE/WebSocket | todo | Hoje: polling; outbox já publica no Redis |
+| Tempo real por SSE | done | ADR-0008 — sinais via outbox → Redis → SSE; fallback para polling |
 | Cupões de desconto | todo | Modelo `DiscountCoupon` existe |
 
 ## Fase 3 — Financeiro e pagamentos reais
