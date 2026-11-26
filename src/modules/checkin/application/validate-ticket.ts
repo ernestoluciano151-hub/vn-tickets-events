@@ -33,7 +33,7 @@ const MESSAGES: Record<CheckinResult, string> = {
   REFUNDED: "Bilhete reembolsado — acesso recusado.",
   CANCELLED: "Bilhete cancelado — acesso recusado.",
   WRONG_EVENT: "Este bilhete pertence a outro evento.",
-  GATE_NOT_AUTHORIZED: "Portaria inativa ou não pertence a este evento.",
+  GATE_NOT_AUTHORIZED: "Portaria inativa, de outro evento ou não atribuída a este operador.",
 };
 
 const PUBLIC_CODE = /^TK-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
@@ -61,10 +61,13 @@ export async function validateTicket(
   });
   if (!event) throw new AppError("NOT_FOUND", "Evento não encontrado.");
 
+  // Membros com portaria atribuída só validam nessa portaria (ver docs: equipa de portaria).
+  const gateMismatch = !!(ctx.assignedGateId && input.gateId && input.gateId !== ctx.assignedGateId);
+  const gateId = ctx.assignedGateId ?? input.gateId;
   let gate: { id: string; name: string } | null = null;
-  if (input.gateId) {
+  if (gateId && !gateMismatch) {
     gate = await db.gate.findFirst({
-      where: { id: input.gateId, eventId: event.id, organizationId: ctx.organizationId, active: true },
+      where: { id: gateId, eventId: event.id, organizationId: ctx.organizationId, active: true },
       select: { id: true, name: true },
     });
   }
@@ -85,7 +88,7 @@ export async function validateTicket(
     return { result, message: MESSAGES[result], latencyMs };
   };
 
-  if (input.gateId && !gate) return log("GATE_NOT_AUTHORIZED", null);
+  if (gateId && !gate) return log("GATE_NOT_AUTHORIZED", null);
 
   // 1. Resolver identidade do bilhete (assinatura obrigatória para QR).
   let ticketId: string | null = null;

@@ -43,6 +43,7 @@ export async function createOrgWithUser(role: MembershipRole = "ORGANIZER", orgN
     organizationId: org.id,
     organizationName: org.name,
     role,
+    assignedGateId: null,
     sessionId: randomUUID(),
   };
 }
@@ -53,7 +54,15 @@ export async function addMember(orgCtx: AuthContext, role: MembershipRole): Prom
     data: { email: `member${counter}-${randomUUID().slice(0, 6)}@exemplo.test`, name: `Membro ${counter}`, passwordHash: "x" },
   });
   await db.membership.create({ data: { userId: user.id, organizationId: orgCtx.organizationId, role } });
-  return { ...orgCtx, userId: user.id, userName: user.name, userEmail: user.email, role, sessionId: randomUUID() };
+  return {
+    ...orgCtx,
+    userId: user.id,
+    userName: user.name,
+    userEmail: user.email,
+    role,
+    assignedGateId: null,
+    sessionId: randomUUID(),
+  };
 }
 
 export async function createPublishedEvent(ctx: AuthContext, opts: { quantity?: number; priceMinor?: bigint } = {}) {

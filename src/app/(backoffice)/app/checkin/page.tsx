@@ -9,10 +9,21 @@ export const metadata = { title: "Validação & Check-in" };
 export default async function CheckinPage({ searchParams }: { searchParams: Promise<{ evento?: string }> }) {
   const ctx = await requireAuth("checkin.perform");
   const { evento } = await searchParams;
+  // Membros com portaria atribuída só veem o evento e a portaria dessa atribuição
+  // (a restrição é imposta também no servidor, em validateTicket).
+  const gateFilter = ctx.assignedGateId ? { id: ctx.assignedGateId } : {};
   const events = await db.event.findMany({
-    where: { organizationId: ctx.organizationId, status: "PUBLISHED" },
+    where: {
+      organizationId: ctx.organizationId,
+      status: "PUBLISHED",
+      ...(ctx.assignedGateId ? { gates: { some: { id: ctx.assignedGateId, active: true } } } : {}),
+    },
     orderBy: { startsAt: "asc" },
-    select: { id: true, title: true, gates: { where: { active: true }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } } },
+    select: {
+      id: true,
+      title: true,
+      gates: { where: { active: true, ...gateFilter }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } },
+    },
     take: 50,
   });
 

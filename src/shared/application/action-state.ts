@@ -5,6 +5,8 @@ export interface ActionState {
   fieldErrors?: Record<string, string>;
   /** Valores submetidos, para repor o formulário após erro (nunca passwords). */
   values?: Record<string, string>;
+  /** Dados de resultado para mostrar ao utilizador (ex.: link de convite gerado). */
+  data?: Record<string, string>;
 }
 
 export const initialActionState: ActionState = {};

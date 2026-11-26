@@ -45,7 +45,10 @@ export async function resolveSession(db: DbClient, token: string): Promise<AuthC
     return null;
   }
 
-  const memberships = session.user.memberships.filter((m) => m.organization.status !== "SUSPENDED");
+  // Organizações suspensas e memberships suspensas não dão acesso.
+  const memberships = session.user.memberships.filter(
+    (m) => m.organization.status !== "SUSPENDED" && m.suspendedAt === null,
+  );
   const membership =
     memberships.find((m) => m.organizationId === session.activeOrganizationId) ?? memberships[0] ?? null;
   if (!membership) return null;
@@ -68,6 +71,7 @@ export async function resolveSession(db: DbClient, token: string): Promise<AuthC
     organizationId: membership.organizationId,
     organizationName: membership.organization.name,
     role: membership.role,
+    assignedGateId: membership.assignedGateId,
     sessionId: session.id,
   };
 }

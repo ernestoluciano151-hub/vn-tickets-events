@@ -16,7 +16,7 @@
 
 | Módulo | Responsabilidade |
 |---|---|
-| `identity` | Utilizadores, organizações, membros, papéis/permissões, sessões, Argon2id. |
+| `identity` | Utilizadores, organizações, equipa (convites, funções, portaria atribuída, suspensão), sessões, Argon2id. |
 | `events` | Eventos, lotes de bilhetes, portarias; publicação; bilheteira pública. |
 | `ticketing` | Checkout, reservas de stock, preços, emissão de bilhetes, tokens QR, acesso ao pedido. |
 | `payments` | Interface `PaymentGateway`, adaptador `mock`, registo, webhooks, confirmação de pagamento, ledger. |
@@ -49,8 +49,9 @@ CSP com nonce por pedido (`src/proxy.ts`), HSTS em produção, `X-Frame-Options:
 
 - **app** — `node server.js` (Next standalone), porta 3000 em 127.0.0.1.
 - **worker** — `node scripts/dist/outbox-worker.cjs`; uma única instância (ADR-0006).
+- **Tempo real** — o worker publica sinais no Redis; a app mantém uma subscrição partilhada por processo e serve SSE em `/api/realtime/events/:eventId` (só tópicos, nunca dados; ADR-0008).
 - **migrate** — `prisma migrate deploy`, one-shot antes de cada deploy.
 
 ## Decisões
 
-Ver `docs/decisions/` (ADR-0001 a ADR-0006).
+Ver `docs/decisions/` (ADR-0001 a ADR-0008).

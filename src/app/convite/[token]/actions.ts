@@ -1,0 +1,36 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { acceptInvitation } from "@/modules/identity/application/team";
+import { endSession, startSession } from "@/modules/identity/infrastructure/next-session";
+import { formValues, toActionError } from "@/shared/application/action-helpers";
+import type { ActionState } from "@/shared/application/action-state";
+import { sha256Hex } from "@/shared/infrastructure/crypto";
+import { db } from "@/shared/infrastructure/db";
+import { enforceRateLimit } from "@/shared/infrastructure/rate-limit";
+import { currentRequestMeta } from "@/shared/infrastructure/request";
+
+export async function acceptInvitationAction(token: string, _prev: ActionState, form: FormData): Promise<ActionState> {
+  const values = formValues(form);
+  let destination = "/app";
+  try {
+    const { ip, userAgent } = await currentRequestMeta();
+    // Limita tentativas de password contra contas existentes e abuso do endpoint.
+    await enforceRateLimit(
+      { key: `invite-accept:ip:${ip}`, limit: 20, windowSeconds: 15 * 60 },
+      { key: `invite-accept:token:${sha256Hex(token).slice(0, 32)}`, limit: 8, windowSeconds: 15 * 60 },
+    );
+    const { userId, organizationId, role } = await acceptInvitation(db, {
+      token,
+      name: form.get("name") ?? undefined,
+      password: form.get("password"),
+    });
+    // Termina qualquer sessão anterior neste browser antes de abrir a nova.
+    await endSession();
+    await startSession(userId, organizationId, userAgent);
+    if (role === "GATE_OPERATOR" || role === "GATE_CHIEF") destination = "/app/checkin";
+  } catch (error) {
+    return toActionError(error, values);
+  }
+  redirect(destination);
+}
