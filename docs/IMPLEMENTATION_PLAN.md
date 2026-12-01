@@ -16,7 +16,7 @@ Atualizado: 2026-11-26.
 | Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
 | Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
 | Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
-| CI (GitHub Actions) | todo | Requer decisão sobre runners e segredos de CI |
+| CI (GitHub Actions) | done | ADR-0010: lint, tipos, testes, migrations, build e imagem Docker em cada PR; sem segredos |
 
 ## Fase 1 — Fatia vertical (prioridade do prompt mestre)
 
