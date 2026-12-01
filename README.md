@@ -21,6 +21,8 @@ npm run worker:outbox             # opcional, noutro terminal
 
 Fluxo de demonstração: `/` → evento "Summit de Negócios Demo" → comprar → aprovar pagamento simulado → página do pedido com QR → entrar em `/entrar` como `organizador@demo.test` → **Validação & Check-in** → introduzir o código `TK-…` do bilhete. Em **Equipa & Permissões** o organizador gera convites (link/QR de uso único) para operadores de portaria.
 
+No terminal de check-in, **Modo offline → Preparar este terminal** descarrega a lista do evento para validar sem rede (entradas provisórias, sincronizadas quando a ligação volta). O teste offline deve ser feito com `npm run build` (o modo dev não é representativo).
+
 Para o dashboard do evento atualizar em tempo real, o worker (`npm run worker:outbox`) tem de estar a correr; sem ele, a página atualiza periodicamente.
 
 ## Verificações

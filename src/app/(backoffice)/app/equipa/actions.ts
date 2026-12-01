@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import QRCode from "qrcode";
 import { z } from "zod";
+import { revokeDevice } from "@/modules/checkin/application/offline-devices";
 import {
   createInvitation,
   removeMember,
@@ -99,6 +100,17 @@ export async function revokeInvitationAction(_prev: ActionState, form: FormData)
     await revokeInvitation(db, ctx, uuid.parse(form.get("invitationId")));
     revalidatePath(PATH);
     return { ok: true, message: "Convite revogado." };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function revokeDeviceAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  try {
+    const ctx = await requireAuth("gate.manage");
+    await revokeDevice(db, ctx, uuid.parse(form.get("deviceId")));
+    revalidatePath(PATH);
+    return { ok: true, message: "Terminal revogado." };
   } catch (error) {
     return toActionError(error);
   }

@@ -20,7 +20,7 @@
 | `events` | Eventos, lotes de bilhetes, portarias; publicação; bilheteira pública. |
 | `ticketing` | Checkout, reservas de stock, preços, emissão de bilhetes, tokens QR, acesso ao pedido. |
 | `payments` | Interface `PaymentGateway`, adaptador `mock`, registo, webhooks, confirmação de pagamento, ledger. |
-| `checkin` | Validação de bilhetes, logs de leitura, métricas do evento, participantes. |
+| `checkin` | Validação de bilhetes (online e offline provisória), terminais emparelhados, sincronização, logs de leitura, métricas do evento, participantes. |
 
 Cada módulo tem `domain/` (regras puras, sem I/O), `application/` (casos de uso, transações) e `infrastructure/` (adaptadores). Código partilhado em `src/shared/` (dinheiro, erros, tempo, validação, BD, Redis, logger, crypto, UI).
 
@@ -31,6 +31,7 @@ Cada módulo tem `domain/` (regras puras, sem I/O), `application/` (casos de uso
 - **Autorização:** `requireAuth(permission)` em páginas/ações; `assertCan` nos casos de uso. Papéis em `identity/domain/permissions.ts`.
 - **Stock:** reserva por `UPDATE ... WHERE quantity_sold + quantity_reserved + q <= quantity_total`, com `CHECK` na tabela. Sem locks de aplicação.
 - **Check-in:** `UPDATE tickets SET status='CHECKED_IN' WHERE id=$1 AND status='VALID'` + índice único parcial (um `ACCEPTED` por bilhete). Todas as tentativas ficam em `checkin_logs`. Redis **não** participa na decisão (ADR-0003).
+- **Check-in offline:** o terminal decide **provisoriamente** com uma lista local (hashes dos QR, sem emails) e sincroniza depois; o servidor reaplica a mesma transição e regista `local_result` vs `result`, marcando conflitos. Idempotência por `(organization_id, client_scan_id)` (ADR-0009).
 - **Pagamentos:** o estado "pago" só muda por webhook verificado (assinatura + janela temporal + deduplicação por `(provider, externalEventId)`), nunca pelo redirect do browser. Valor e moeda são comparados com o pedido; divergências → `PAYMENT_REVIEW`.
 - **Ledger:** append-only (trigger SQL bloqueia `UPDATE`/`DELETE`), chave única `(type, referenceType, referenceId)` para idempotência.
 - **Outbox:** factos de negócio e eventos de domínio na mesma transação; o worker publica no Redis (at-least-once).
@@ -54,4 +55,4 @@ CSP com nonce por pedido (`src/proxy.ts`), HSTS em produção, `X-Frame-Options:
 
 ## Decisões
 
-Ver `docs/decisions/` (ADR-0001 a ADR-0008).
+Ver `docs/decisions/` (ADR-0001 a ADR-0009).

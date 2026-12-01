@@ -6,7 +6,13 @@ import type { MembershipRole } from "@prisma/client";
 import { GATE_SCOPED_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, type OrgRole } from "@/modules/identity/domain/permissions";
 import { initialActionState } from "@/shared/application/action-state";
 import { Alert, Button, Field, Input, Select } from "@/shared/ui/primitives";
-import { inviteMemberAction, memberCommandAction, revokeInvitationAction, updateMemberAction } from "./actions";
+import {
+  inviteMemberAction,
+  memberCommandAction,
+  revokeDeviceAction,
+  revokeInvitationAction,
+  updateMemberAction,
+} from "./actions";
 
 export interface GateOption {
   id: string;
@@ -393,6 +399,30 @@ export function RevokeInvitationButton({ invitationId, name }: { invitationId: s
       className="flex items-center gap-2"
     >
       <input type="hidden" name="invitationId" value={invitationId} />
+      {state.message && !state.ok && <span className="text-xs text-danger-ink">{state.message}</span>}
+      <Button type="submit" variant="danger" className="px-3 py-1.5 text-xs" disabled={pending}>
+        Revogar
+      </Button>
+    </form>
+  );
+}
+
+export function RevokeDeviceButton({ deviceId, name }: { deviceId: string; name: string }) {
+  const [state, action, pending] = useActionState(revokeDeviceAction, initialActionState);
+  return (
+    <form
+      action={action}
+      onSubmit={(e) => {
+        if (
+          !window.confirm(
+            `Revogar o terminal "${name}"? Deixa de descarregar a lista e de sincronizar; leituras ainda não enviadas por esse terminal perdem-se.`,
+          )
+        )
+          e.preventDefault();
+      }}
+      className="flex items-center justify-end gap-2"
+    >
+      <input type="hidden" name="deviceId" value={deviceId} />
       {state.message && !state.ok && <span className="text-xs text-danger-ink">{state.message}</span>}
       <Button type="submit" variant="danger" className="px-3 py-1.5 text-xs" disabled={pending}>
         Revogar
