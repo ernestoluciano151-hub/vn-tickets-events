@@ -6,12 +6,15 @@ import { parseOrThrow } from "@/shared/application/validation";
 import { AppError } from "@/shared/domain/errors";
 import { enqueueOutbox } from "@/shared/infrastructure/audit";
 import { sha256Hex } from "@/shared/infrastructure/crypto";
+import { isUniqueViolation } from "@/shared/infrastructure/db";
 
 export const validateTicketSchema = z.object({
   eventId: z.uuid(),
   gateId: z.uuid().optional(),
   /** Token QR assinado ("VN1....") ou código público do bilhete ("TK-XXXX-XXXX"). */
   input: z.string().trim().min(4).max(512),
+  /** Identificador gerado no terminal: torna reenvios idempotentes (ADR-0009). */
+  scanId: z.uuid().optional(),
 });
 
 export interface CheckinResponse {
@@ -54,6 +57,46 @@ export async function validateTicket(
   const started = performance.now();
   assertCan(ctx, "checkin.perform");
   const input = parseOrThrow(validateTicketSchema, raw);
+  if (input.scanId) {
+    const previous = await replayScan(db, ctx, input.scanId, started);
+    if (previous) return previous;
+  }
+  try {
+    return await validateOnce(db, ctx, input, keys, started);
+  } catch (error) {
+    // Pedido repetido em simultâneo com o mesmo scanId: devolve o que ficou registado.
+    if (input.scanId && isUniqueViolation(error)) {
+      const previous = await replayScan(db, ctx, input.scanId, started);
+      if (previous) return previous;
+    }
+    throw error;
+  }
+}
+
+/** Resposta para uma leitura já registada (reenvio após timeout ou sincronização offline). */
+async function replayScan(db: PrismaClient, ctx: AuthContext, scanId: string, started: number): Promise<CheckinResponse | null> {
+  const log = await db.checkinLog.findFirst({
+    where: { organizationId: ctx.organizationId, clientScanId: scanId },
+    include: { ticket: { select: { publicCode: true, holderName: true, batch: { select: { name: true } } } } },
+  });
+  if (!log) return null;
+  return {
+    result: log.result,
+    message: MESSAGES[log.result],
+    ...(log.ticket
+      ? { ticket: { publicCode: log.ticket.publicCode, holderName: log.ticket.holderName, batchName: log.ticket.batch.name } }
+      : {}),
+    latencyMs: Math.round(performance.now() - started),
+  };
+}
+
+async function validateOnce(
+  db: PrismaClient,
+  ctx: AuthContext,
+  input: z.output<typeof validateTicketSchema>,
+  keys: QrKeys,
+  started: number,
+): Promise<CheckinResponse> {
 
   const event = await db.event.findFirst({
     where: { id: input.eventId, organizationId: ctx.organizationId },
@@ -83,6 +126,7 @@ export async function validateTicket(
         operatorUserId: ctx.userId,
         result,
         latencyMs,
+        clientScanId: input.scanId ?? null,
       },
     });
     return { result, message: MESSAGES[result], latencyMs };
@@ -138,6 +182,7 @@ export async function validateTicket(
           operatorUserId: ctx.userId,
           result: "ACCEPTED",
           latencyMs,
+          clientScanId: input.scanId ?? null,
         },
       });
       await enqueueOutbox(tx, {
@@ -159,6 +204,7 @@ export async function validateTicket(
         operatorUserId: ctx.userId,
         result,
         latencyMs,
+        clientScanId: input.scanId ?? null,
       },
     });
     return { result, latencyMs };

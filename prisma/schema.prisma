@@ -185,6 +185,7 @@ model User {
 
   memberships Membership[]
   sessions    Session[]
+  devices     Device[]
 
   @@map("users")
 }
@@ -206,6 +207,7 @@ model Membership {
 
   @@unique([userId, organizationId])
   @@index([organizationId])
+  @@index([assignedGateId])
   @@map("memberships")
 }
 
@@ -258,6 +260,7 @@ model Event {
   gates        Gate[]
   checkins     CheckinLog[]
   coupons      DiscountCoupon[]
+  devices      Device[]
 
   @@index([organizationId, startsAt])
   @@index([status, startsAt])
@@ -426,37 +429,55 @@ model Gate {
 model Device {
   id             String    @id @default(uuid()) @db.Uuid
   organizationId String    @map("organization_id") @db.Uuid
+  // Terminal preparado para o modo offline de um evento/portaria por um operador (ADR-0009).
+  eventId        String    @map("event_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
   gateId         String?   @map("gate_id") @db.Uuid
   name           String
   // Credencial do dispositivo guardada apenas como hash; revogável.
   credentialHash String    @unique @map("credential_hash")
+  // Até quando pode descarregar a lista offline; o envio de leituras tem uma margem adicional.
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
   revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
   lastSeenAt     DateTime? @map("last_seen_at") @db.Timestamptz(3)
+  lastSyncAt     DateTime? @map("last_sync_at") @db.Timestamptz(3)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  event        Event        @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
   gate         Gate?        @relation(fields: [gateId], references: [id], onDelete: SetNull)
+  checkins     CheckinLog[]
 
   @@index([organizationId])
+  @@index([eventId])
+  @@index([userId])
   @@map("devices")
 }
 
 model CheckinLog {
-  id             String        @id @default(uuid()) @db.Uuid
-  organizationId String        @map("organization_id") @db.Uuid
-  eventId        String        @map("event_id") @db.Uuid
-  ticketId       String?       @map("ticket_id") @db.Uuid
-  gateId         String?       @map("gate_id") @db.Uuid
-  operatorUserId String        @map("operator_user_id") @db.Uuid
-  deviceId       String?       @map("device_id") @db.Uuid
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  eventId        String         @map("event_id") @db.Uuid
+  ticketId       String?        @map("ticket_id") @db.Uuid
+  gateId         String?        @map("gate_id") @db.Uuid
+  operatorUserId String         @map("operator_user_id") @db.Uuid
+  deviceId       String?        @map("device_id") @db.Uuid
   result         CheckinResult
-  source         CheckinSource @default(ONLINE)
-  latencyMs      Int?          @map("latency_ms")
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  source         CheckinSource  @default(ONLINE)
+  latencyMs      Int?           @map("latency_ms")
+  // Identificador gerado no terminal: torna reenvios idempotentes (único por organização, SQL).
+  clientScanId   String?        @map("client_scan_id") @db.Uuid
+  // Decisão tomada offline pelo terminal; `result` é sempre a decisão do servidor (ADR-0009).
+  localResult    CheckinResult? @map("local_result")
+  // Hora da leitura no terminal (offline); `createdAt` é a hora do registo no servidor.
+  scannedAt      DateTime?      @map("scanned_at") @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
   event  Event   @relation(fields: [eventId], references: [id], onDelete: Restrict)
   ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: Restrict)
   gate   Gate?   @relation(fields: [gateId], references: [id], onDelete: SetNull)
+  device Device? @relation(fields: [deviceId], references: [id], onDelete: Restrict)
 
   // Índice único parcial (SQL): no máximo um ACCEPTED por bilhete.
   @@index([eventId, createdAt])

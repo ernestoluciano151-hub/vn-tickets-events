@@ -1,7 +1,7 @@
 # Plano de implementação
 
 Estados: `done` · `in progress` · `todo` · `blocked` (bloqueado por decisão/credencial externa).
-Atualizado: 2026-11-25.
+Atualizado: 2026-11-26.
 
 ## Fase 0 — Fundações
 
@@ -12,7 +12,7 @@ Atualizado: 2026-11-25.
 | Geração de `.env` com segredos aleatórios | done | `npm run setup:env` — recusa sobrescrever, nunca imprime |
 | Prisma schema + migrações + constraints SQL | done | CHECK, índices únicos parciais, trigger append-only no ledger |
 | Logger JSON com redação de segredos | done | |
-| Lint, typecheck, testes (Vitest unit + integração) | done | 45 testes |
+| Lint, typecheck, testes (Vitest unit + integração) | done | 77 testes |
 | Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
 | Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
 | Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
@@ -31,7 +31,7 @@ Atualizado: 2026-11-25.
 | Pagamento `mock` com webhook assinado e idempotente | done | ADR-0004 |
 | Emissão de bilhetes com QR assinado (Ed25519) | done | Só o hash do token é guardado |
 | Página de pedido com acesso por token HMAC | done | Cookie HttpOnly por pedido ou link privado `?k=` |
-| Terminal de check-in (manual / leitor / câmara) | done | 1 entrada aceite em 50 leituras concorrentes |
+| Terminal de check-in (manual / leitor / câmara) | done | 1 entrada aceite em 50 leituras concorrentes; reenvios idempotentes por `scanId` |
 | Dashboard do evento (vendas, entradas, latência p50/p95) | done | Tempo real por SSE (ADR-0008) |
 | Lista de participantes com pesquisa | done | |
 | Ledger append-only (venda) | done | Trigger impede UPDATE/DELETE |
@@ -42,12 +42,13 @@ Atualizado: 2026-11-25.
 | Item | Estado | Notas |
 |---|---|---|
 | Gestão de equipa de portaria (convites, papéis) | done | ADR-0007 — convites de uso único (link/QR), funções, portaria atribuída imposta no servidor, suspensão, remoção, terminar sessões |
-| PIN de turno / emparelhamento de terminais | todo | Depende do check-in offline (modelo `Device`) |
+| Emparelhamento de terminais | done | ADR-0009 — credencial por dispositivo (hash), validade até ao fim do evento, revogação em Equipa & Permissões |
+| PIN de turno (troca rápida de operador no mesmo terminal) | todo | Hoje cada terminal offline pertence a um operador |
 | Super-admin da plataforma (área separada) | todo | Campo `isSuperAdmin` existe; UI e 2FA pendentes |
 | 2FA (TOTP) para organizadores e super-admin | todo | |
 | Recuperação de password | blocked | Requer fornecedor de email aprovado |
 | Envio de bilhetes por email | blocked | Requer fornecedor de email aprovado |
-| Check-in offline (PWA, assinatura assimétrica, sync) | todo | O formato de QR (Ed25519) já permite validação offline |
+| Check-in offline (PWA, lista local, sync) | done | ADR-0009 — decisão provisória por hash do QR, fila em IndexedDB, sincronização idempotente, conflitos visíveis no dashboard; service worker só em `/app/checkin`. Verificado em Chromium com rede desligada (build de produção) |
 | Tempo real por SSE | done | ADR-0008 — sinais via outbox → Redis → SSE; fallback para polling |
 | Cupões de desconto | todo | Modelo `DiscountCoupon` existe |
 

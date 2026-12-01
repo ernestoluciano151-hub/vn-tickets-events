@@ -1,11 +1,12 @@
-import { DoorOpen, Fingerprint, History, ScanLine, ShieldCheck, Users } from "lucide-react";
+import { CloudOff, DoorOpen, Fingerprint, History, ScanLine, ShieldCheck, Users } from "lucide-react";
+import { listOfflineDevices } from "@/modules/checkin/application/offline-devices";
 import { listAssignableGates, listGateOverview, listTeam } from "@/modules/identity/application/team";
 import { ROLE_LABELS } from "@/modules/identity/domain/permissions";
 import { requireAuth } from "@/modules/identity/infrastructure/next-session";
 import { db } from "@/shared/infrastructure/db";
 import { fmtInt } from "@/shared/ui/format";
 import { CardHeader, EmptyState, PageHeader, StatusPill } from "@/shared/ui/primitives";
-import { type GateOption, InviteMember, MemberActions, RevokeInvitationButton } from "./forms";
+import { type GateOption, InviteMember, MemberActions, RevokeDeviceButton, RevokeInvitationButton } from "./forms";
 
 export const metadata = { title: "Equipa & Permissões" };
 
@@ -22,10 +23,11 @@ function initials(name: string): string {
 
 export default async function TeamPage() {
   const ctx = await requireAuth("member.manage");
-  const [team, gateOverview, assignable] = await Promise.all([
+  const [team, gateOverview, assignable, devices] = await Promise.all([
     listTeam(db, ctx),
     listGateOverview(db, ctx),
     listAssignableGates(db, ctx),
+    listOfflineDevices(db, ctx),
   ]);
   const gates: GateOption[] = assignable.map((g) => ({ id: g.id, label: `${g.name} — ${g.event.title}` }));
   const activeMembers = team.members.filter((m) => !m.suspended).length;
@@ -224,6 +226,69 @@ export default async function TeamPage() {
           </ul>
         </section>
       )}
+
+      {/* Terminais offline (ADR-0009) */}
+      <section className="glass mb-8 overflow-hidden p-0" aria-labelledby="devices-title">
+        <div className="px-5 pb-3 pt-5 sm:px-6">
+          <h2 id="devices-title" className="flex items-center gap-2 text-lg font-semibold">
+            <CloudOff className="h-5 w-5 text-brand" aria-hidden /> Terminais offline
+          </h2>
+          <p className="text-sm text-on-surface-variant">
+            Terminais preparados para validar sem rede. Revogue de imediato um terminal perdido: deixa de descarregar a
+            lista e de sincronizar.
+          </p>
+        </div>
+        {devices.length === 0 ? (
+          <p className="px-5 pb-5 text-sm text-on-surface-variant sm:px-6">
+            Nenhum terminal preparado. Os operadores preparam o modo offline no terminal de check-in.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px] text-sm">
+              <thead className="bg-surface/80 text-left">
+                <tr className="border-y border-divider">
+                  <th scope="col" className="label-caps px-5 py-3">Terminal</th>
+                  <th scope="col" className="label-caps px-5 py-3">Evento · portaria</th>
+                  <th scope="col" className="label-caps px-5 py-3">Última sincronização</th>
+                  <th scope="col" className="label-caps px-5 py-3 text-right">Leituras offline</th>
+                  <th scope="col" className="label-caps px-5 py-3 text-right">Conflitos</th>
+                  <th scope="col" className="label-caps px-5 py-3">Estado</th>
+                  <th scope="col" className="label-caps px-5 py-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {devices.map((d) => (
+                  <tr key={d.id} className="border-b border-divider last:border-0 hover:bg-surface/70">
+                    <td className="px-5 py-3">
+                      <p className="font-medium">{d.name}</p>
+                      <p className="text-xs text-muted">{d.operatorName}</p>
+                    </td>
+                    <td className="px-5 py-3">
+                      <p>{d.eventTitle}</p>
+                      <p className="text-xs text-muted">{d.gateName ?? "Sem portaria"}</p>
+                    </td>
+                    <td className="tabular px-5 py-3 text-on-surface-variant">
+                      {d.lastSyncAt ? dateTime.format(d.lastSyncAt) : "—"}
+                    </td>
+                    <td className="tabular px-5 py-3 text-right">{fmtInt(d.offlineScans)}</td>
+                    <td className={d.conflicts > 0 ? "tabular px-5 py-3 text-right font-semibold text-danger-ink" : "tabular px-5 py-3 text-right"}>
+                      {fmtInt(d.conflicts)}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3">
+                      {d.state === "active" && <StatusPill tone="success">Ativo até {dateTime.format(d.expiresAt)}</StatusPill>}
+                      {d.state === "expired" && <StatusPill tone="neutral">Expirado</StatusPill>}
+                      {d.state === "revoked" && <StatusPill tone="danger">Revogado</StatusPill>}
+                    </td>
+                    <td className="px-5 py-3 text-right">
+                      {d.state !== "revoked" && <RevokeDeviceButton deviceId={d.id} name={d.name} />}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {/* Proteções */}
       <section aria-labelledby="security-title" className="rounded-2xl bg-surface-low/70 p-5 sm:p-6">

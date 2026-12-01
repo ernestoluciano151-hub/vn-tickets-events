@@ -8,7 +8,7 @@ export async function getEventMetrics(db: PrismaClient, ctx: AuthContext, eventI
   const event = await getEventForOrg(db, ctx, eventId);
   const scope = { eventId: event.id, organizationId: ctx.organizationId };
 
-  const [batches, issued, checkedIn, revenue, paidOrders, pendingOrders, gates, gateCounts, recent, rejected] =
+  const [batches, issued, checkedIn, revenue, paidOrders, pendingOrders, gates, gateCounts, recent, rejected, offlineConflicts] =
     await Promise.all([
       db.ticketBatch.findMany({ where: scope, orderBy: { sortOrder: "asc" } }),
       db.ticket.count({ where: { ...scope, status: { in: ["VALID", "CHECKED_IN"] } } }),
@@ -28,6 +28,8 @@ export async function getEventMetrics(db: PrismaClient, ctx: AuthContext, eventI
         },
       }),
       db.checkinLog.count({ where: { ...scope, result: { not: "ACCEPTED" } } }),
+      // Aceites offline no terminal mas recusadas pelo servidor na sincronização (ADR-0009).
+      db.checkinLog.count({ where: { ...scope, localResult: "ACCEPTED", result: { not: "ACCEPTED" } } }),
     ]);
 
   const latency = await db.$queryRaw<{ p50: number | null; p95: number | null }[]>`
@@ -46,6 +48,7 @@ export async function getEventMetrics(db: PrismaClient, ctx: AuthContext, eventI
     paidOrders,
     pendingOrders,
     rejected,
+    offlineConflicts,
     gates: gates.map((g) => ({
       ...g,
       accepted: gateCounts.find((c) => c.gateId === g.id)?._count._all ?? 0,

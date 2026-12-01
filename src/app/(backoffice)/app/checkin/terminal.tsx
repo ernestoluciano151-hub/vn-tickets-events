@@ -3,7 +3,10 @@
 import { clsx } from "clsx";
 import { Camera, CameraOff, CheckCircle2, History, Keyboard, Loader2, ShieldAlert, WifiOff, XCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { OFFLINE_MESSAGES, parseScanInput } from "@/modules/checkin/domain/offline";
 import { Button, Field, Input, Select } from "@/shared/ui/primitives";
+import { OfflinePanel } from "./offline-panel";
+import { useOfflineTerminal } from "./use-offline-terminal";
 
 interface EventOption {
   id: string;
@@ -23,7 +26,7 @@ type Result =
 interface ScanResponse {
   result: Result;
   message: string;
-  ticket?: { publicCode: string; holderName: string; batchName: string };
+  ticket?: { publicCode: string | null; holderName: string; batchName: string };
   previousCheckin?: { at: string; gateName: string | null };
   latencyMs: number;
 }
@@ -31,7 +34,12 @@ interface ScanResponse {
 interface HistoryEntry extends ScanResponse {
   at: Date;
   roundTripMs: number;
+  /** Decisão provisória tomada no terminal sem servidor (ADR-0009). */
+  offline?: { reason: string };
 }
+
+/** Sem resposta do servidor neste prazo, um terminal preparado decide localmente. */
+const ONLINE_TIMEOUT_MS = 4000;
 
 type Feedback =
   | { kind: "result"; data: HistoryEntry }
@@ -64,10 +72,24 @@ function beep(ok: boolean) {
   if ("vibrate" in navigator) navigator.vibrate(ok ? 60 : [120, 60, 120]);
 }
 
-export function CheckinTerminal({ events, initialEventId }: { events: EventOption[]; initialEventId: string }) {
-  const [eventId, setEventId] = useState(initialEventId);
-  const event = events.find((e) => e.id === eventId) ?? events[0];
-  const [gateId, setGateId] = useState<string>(event.gates[0]?.id ?? "");
+export function CheckinTerminal({
+  events,
+  initialEventId,
+  userId,
+}: {
+  events: EventOption[];
+  initialEventId: string;
+  userId: string;
+}) {
+  const offline = useOfflineTerminal(userId);
+  const [selectedEventId, setEventId] = useState(initialEventId);
+  const selectedEvent = events.find((e) => e.id === selectedEventId) ?? events[0];
+  const [selectedGateId, setGateId] = useState<string>(selectedEvent.gates[0]?.id ?? "");
+  // Com o modo offline preparado, o terminal fica preso ao evento/portaria do dispositivo.
+  const locked = offline.status === "ready" ? offline.device : null;
+  const eventId = locked?.eventId ?? selectedEventId;
+  const gateId = locked ? (locked.gateId ?? "") : selectedGateId;
+  const event = events.find((e) => e.id === eventId) ?? selectedEvent;
   const [manual, setManual] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -91,6 +113,37 @@ export function CheckinTerminal({ events, initialEventId }: { events: EventOptio
     };
   }, []);
 
+  const { validateLocal, noteOnlineCheckin } = offline;
+  const offlineReady = offline.status === "ready";
+
+  const show = useCallback((entry: HistoryEntry) => {
+    setFeedback({ kind: "result", data: entry });
+    setHistory((h) => [entry, ...h].slice(0, 12));
+    beep(entry.result === "ACCEPTED");
+  }, []);
+
+  /** Decisão local provisória (mesmo scanId do pedido online, para a sincronização reconhecer reenvios). */
+  const decideLocally = useCallback(
+    async (value: string, scanId: string, started: number, reason: string): Promise<boolean> => {
+      const decision = await validateLocal(value, scanId);
+      if (!decision) return false;
+      const parsed = parseScanInput(value);
+      show({
+        result: decision.result,
+        message: OFFLINE_MESSAGES[decision.result],
+        ticket: decision.ticket
+          ? { publicCode: parsed.kind === "code" ? parsed.value : null, holderName: decision.ticket.n, batchName: decision.ticket.b }
+          : undefined,
+        latencyMs: 0,
+        at: new Date(),
+        roundTripMs: Math.round(performance.now() - started),
+        offline: { reason },
+      });
+      return true;
+    },
+    [show, validateLocal],
+  );
+
   const validate = useCallback(
     async (input: string) => {
       const value = input.trim();
@@ -98,12 +151,20 @@ export function CheckinTerminal({ events, initialEventId }: { events: EventOptio
       busyRef.current = true;
       setBusy(true);
       const started = performance.now();
+      const scanId = crypto.randomUUID();
+      const controller = new AbortController();
+      const timer = offlineReady ? window.setTimeout(() => controller.abort(), ONLINE_TIMEOUT_MS) : undefined;
       try {
+        if (offlineReady && !navigator.onLine) {
+          await decideLocally(value, scanId, started, "sem rede");
+          return;
+        }
         const res = await fetch("/api/checkin/validate", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ eventId, gateId: gateId || undefined, input: value }),
+          body: JSON.stringify({ eventId, gateId: gateId || undefined, input: value, scanId }),
           cache: "no-store",
+          signal: controller.signal,
         });
         const json = (await res.json()) as ScanResponse | { error: { message: string } };
         if (!res.ok || "error" in json) {
@@ -112,22 +173,25 @@ export function CheckinTerminal({ events, initialEventId }: { events: EventOptio
           beep(false);
           return;
         }
-        const entry: HistoryEntry = { ...json, at: new Date(), roundTripMs: Math.round(performance.now() - started) };
-        setFeedback({ kind: "result", data: entry });
-        setHistory((h) => [entry, ...h].slice(0, 12));
-        beep(json.result === "ACCEPTED");
+        show({ ...json, at: new Date(), roundTripMs: Math.round(performance.now() - started) });
+        if (offlineReady && json.ticket?.publicCode && (json.result === "ACCEPTED" || json.result === "DUPLICATE")) {
+          void noteOnlineCheckin(json.ticket.publicCode);
+        }
       } catch {
-        // Sem rede: NÃO se assume validação. Modo offline (provisório) está planeado para a fase 6.
+        // Sem resposta do servidor: só um terminal preparado decide (provisoriamente). Caso contrário, NÃO valida.
+        const reason = controller.signal.aborted ? "servidor sem resposta" : "sem ligação";
+        if (offlineReady && (await decideLocally(value, scanId, started, reason))) return;
         setFeedback({ kind: "error", message: "Sem ligação ao servidor. A entrada NÃO foi validada — tente novamente." });
         beep(false);
       } finally {
+        window.clearTimeout(timer);
         busyRef.current = false;
         setBusy(false);
         setManual("");
         inputRef.current?.focus();
       }
     },
-    [eventId, gateId],
+    [eventId, gateId, offlineReady, decideLocally, noteOnlineCheckin, show],
   );
 
   const stopCamera = useCallback(() => {
@@ -181,36 +245,49 @@ export function CheckinTerminal({ events, initialEventId }: { events: EventOptio
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div className="space-y-6">
-        <div className="glass grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Evento" name="event">
-            <Select
-              id="event"
-              value={eventId}
-              onChange={(e) => {
-                const next = events.find((ev) => ev.id === e.target.value);
-                setEventId(e.target.value);
-                setGateId(next?.gates[0]?.id ?? "");
-                setFeedback(null);
-              }}
-            >
-              {events.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.title}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Portaria" name="gate" hint={event.gates.length === 0 ? "Sem portarias criadas — entradas ficam sem portaria." : undefined}>
-            <Select id="gate" value={gateId} onChange={(e) => setGateId(e.target.value)}>
-              {event.gates.length === 0 && <option value="">Sem portaria</option>}
-              {event.gates.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
+        {locked ? (
+          <div className="glass grid gap-4 p-5 sm:grid-cols-2">
+            <div>
+              <p className="label-caps">Evento (modo offline)</p>
+              <p className="font-semibold">{locked.eventTitle}</p>
+            </div>
+            <div>
+              <p className="label-caps">Portaria</p>
+              <p className="font-semibold">{locked.gateName ?? "Sem portaria"}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="glass grid gap-4 p-5 sm:grid-cols-2">
+            <Field label="Evento" name="event">
+              <Select
+                id="event"
+                value={eventId}
+                onChange={(e) => {
+                  const next = events.find((ev) => ev.id === e.target.value);
+                  setEventId(e.target.value);
+                  setGateId(next?.gates[0]?.id ?? "");
+                  setFeedback(null);
+                }}
+              >
+                {events.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.title}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Portaria" name="gate" hint={event.gates.length === 0 ? "Sem portarias criadas — entradas ficam sem portaria." : undefined}>
+              <Select id="gate" value={gateId} onChange={(e) => setGateId(e.target.value)}>
+                {event.gates.length === 0 && <option value="">Sem portaria</option>}
+                {event.gates.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        )}
 
         <div className="glass-dark relative overflow-hidden p-5">
           <div className="mb-3 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300">
@@ -220,6 +297,7 @@ export function CheckinTerminal({ events, initialEventId }: { events: EventOptio
             </span>
             <span className={clsx("flex items-center gap-1.5", online ? "text-success" : "text-warning")}>
               {online ? "Online" : (<><WifiOff className="h-3.5 w-3.5" aria-hidden /> Sem rede</>)}
+              {offlineReady && <span className="text-slate-300">· offline pronto</span>}
             </span>
           </div>
           <div className="relative aspect-video overflow-hidden rounded-2xl bg-black/60">
@@ -281,6 +359,14 @@ export function CheckinTerminal({ events, initialEventId }: { events: EventOptio
             </Button>
           </div>
         </form>
+
+        <OfflinePanel
+          offline={offline}
+          eventId={eventId}
+          gateId={gateId}
+          gateName={event.gates.find((g) => g.id === gateId)?.name ?? null}
+          hasGates={event.gates.length > 0}
+        />
       </div>
 
       <div className="space-y-6">
@@ -314,6 +400,11 @@ export function CheckinTerminal({ events, initialEventId }: { events: EventOptio
                 <div>
                   <p className="font-display text-2xl font-bold">{accepted ? "ACESSO AUTORIZADO" : "ACESSO RECUSADO"}</p>
                   <p className="text-sm font-medium">{result.message}</p>
+                  {result.offline && (
+                    <p className="mt-1 inline-block rounded-full bg-warning-bg px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-warning-ink">
+                      Offline — provisório
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="grid gap-4 p-6 sm:grid-cols-2">
@@ -326,7 +417,7 @@ export function CheckinTerminal({ events, initialEventId }: { events: EventOptio
                     <div>
                       <p className="label-caps">Lote / tipo</p>
                       <p className="font-semibold">{result.ticket.batchName}</p>
-                      <p className="font-mono text-xs text-muted">{result.ticket.publicCode}</p>
+                      {result.ticket.publicCode && <p className="font-mono text-xs text-muted">{result.ticket.publicCode}</p>}
                     </div>
                   </>
                 ) : (
@@ -339,7 +430,9 @@ export function CheckinTerminal({ events, initialEventId }: { events: EventOptio
                   </p>
                 )}
                 <p className="tabular text-xs text-muted sm:col-span-2">
-                  Servidor {result.latencyMs} ms · ida-e-volta {result.roundTripMs} ms
+                  {result.offline
+                    ? `Decisão local (${result.offline.reason}) · ${result.roundTripMs} ms · será confirmada na sincronização`
+                    : `Servidor ${result.latencyMs} ms · ida-e-volta ${result.roundTripMs} ms`}
                 </p>
               </div>
             </>
@@ -358,6 +451,7 @@ export function CheckinTerminal({ events, initialEventId }: { events: EventOptio
                 <li key={`${h.at.getTime()}-${i}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <span className="tabular font-mono text-xs text-muted">{h.at.toLocaleTimeString("pt-PT")}</span>
                   <span className="min-w-0 flex-1 truncate">{h.ticket?.holderName ?? "Não identificado"}</span>
+                  {h.offline && <span className="rounded-full bg-warning-bg px-2 py-0.5 text-xs font-semibold text-warning-ink">Offline</span>}
                   <span
                     className={clsx(
                       "rounded-full px-2 py-0.5 text-xs font-semibold",

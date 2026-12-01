@@ -7,7 +7,7 @@ import { isAppError } from "@/shared/domain/errors";
 import { formatDateRange, formatInZone } from "@/shared/domain/time";
 import { db } from "@/shared/infrastructure/db";
 import { BATCH_STATUS, CHECKIN_RESULT, EVENT_STATUS, fmtInt, fmtMoney } from "@/shared/ui/format";
-import { ButtonLink, Card, CardHeader, EmptyState, KpiCard, PageHeader, ProgressBar, StatusPill } from "@/shared/ui/primitives";
+import { Alert, ButtonLink, Card, CardHeader, EmptyState, KpiCard, PageHeader, ProgressBar, StatusPill } from "@/shared/ui/primitives";
 import { LiveRefresh } from "../../live-refresh";
 import { BatchStatusButtons, CreateBatchForm, CreateGateForm, PublishButton } from "../forms";
 
@@ -66,6 +66,15 @@ export default async function EventDashboardPage({ params }: { params: Promise<{
           </>
         }
       />
+
+      {m.offlineConflicts > 0 && (
+        <div className="mb-6">
+          <Alert tone="danger" title={`${fmtInt(m.offlineConflicts)} conflito(s) de check-in offline`}>
+            Entradas aceites por terminais sem rede foram recusadas pelo servidor na sincronização (bilhete já usado noutra
+            portaria, reembolsado ou cancelado). Verifique os registos marcados como &quot;Conflito offline&quot;.
+          </Alert>
+        </div>
+      )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
@@ -163,7 +172,7 @@ export default async function EventDashboardPage({ params }: { params: Promise<{
           </Card>
 
           <Card>
-            <CardHeader eyebrow="Feed em direto" title="Últimas leituras na portaria" actions={<span className="text-xs text-muted">Atualização automática (10s)</span>} />
+            <CardHeader eyebrow="Feed em direto" title="Últimas leituras na portaria" actions={<span className="text-xs text-muted">Atualização automática</span>} />
             {m.recent.length === 0 ? (
               <EmptyState title="Ainda sem leituras" description="As validações feitas no terminal de check-in aparecem aqui." />
             ) : (
@@ -179,11 +188,17 @@ export default async function EventDashboardPage({ params }: { params: Promise<{
                   </thead>
                   <tbody>
                     {m.recent.map((r) => {
-                      const res = CHECKIN_RESULT[r.result];
+                      const conflict = r.localResult === "ACCEPTED" && r.result !== "ACCEPTED";
+                      const res = conflict ? { tone: "danger" as const, label: "Conflito offline" } : CHECKIN_RESULT[r.result];
                       return (
                         <tr key={r.id} className="border-b border-divider last:border-0">
                           <td className="tabular px-5 py-3 font-mono text-xs">
-                            {formatInZone(r.createdAt, event.timezone, { dateStyle: undefined, timeStyle: "medium" })}
+                            {formatInZone(r.scannedAt ?? r.createdAt, event.timezone, { dateStyle: undefined, timeStyle: "medium" })}
+                            {r.source === "OFFLINE_PROVISIONAL" && (
+                              <span className="ml-2 rounded-full bg-warning-bg px-1.5 py-0.5 font-sans text-[10px] font-semibold uppercase text-warning-ink">
+                                Offline
+                              </span>
+                            )}
                           </td>
                           <td className="px-5 py-3">
                             {r.ticket ? (

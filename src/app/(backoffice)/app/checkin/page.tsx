@@ -48,7 +48,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         title="Validação & Check-in"
         description={`Operador: ${ctx.userName}. Cada bilhete só pode entrar uma vez, em qualquer portaria.`}
       />
-      <CheckinTerminal events={events} initialEventId={selected.id} />
+      <CheckinTerminal events={events} initialEventId={selected.id} userId={ctx.userId} />
     </>
   );
 }
