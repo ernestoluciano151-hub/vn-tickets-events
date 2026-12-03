@@ -34,6 +34,8 @@ npm test                          # unit + integração (usa a base vntickets_te
 npm run build
 ```
 
+As mesmas verificações correm no GitHub Actions em cada pull request e em cada push para `main`. O CI também confirma que as migrations correspondem ao `schema.prisma` e que a imagem Docker compila. Não precisa de segredos: cada execução gera um `.env` efémero. Ver `.github/workflows/ci.yml` e ADR-0010.
+
 ## Estrutura
 
 ```
