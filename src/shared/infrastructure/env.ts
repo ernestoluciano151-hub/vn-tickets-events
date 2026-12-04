@@ -15,6 +15,7 @@ const schema = z.object({
   TICKET_SIGNING_PRIVATE_KEY: z.string().min(40),
   TICKET_SIGNING_PUBLIC_KEY: z.string().min(40),
   ORDER_ACCESS_SECRET: z.string().min(32),
+  MFA_ENCRYPTION_KEY: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "32 bytes em base64url"),
   PAYMENTS_MODE: z.enum(["mock", "sandbox", "live"]).default("mock"),
   PAYMENTS_LIVE_APPROVED: z
     .enum(["true", "false"])

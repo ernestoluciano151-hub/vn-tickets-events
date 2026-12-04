@@ -47,6 +47,13 @@ async function main() {
     });
   }
 
+  // Super-admin da plataforma (sem organização). A 2FA é configurada no primeiro acesso.
+  await db.user.upsert({
+    where: { email: "admin@demo.test" },
+    update: { passwordHash, isSuperAdmin: true },
+    create: { email: "admin@demo.test", name: "Super-admin Demo", passwordHash, isSuperAdmin: true },
+  });
+
   const start = new Date(Date.now() + 21 * 86400_000);
   start.setUTCHours(8, 0, 0, 0);
   const event = await db.event.upsert({
@@ -87,7 +94,7 @@ async function main() {
     });
   }
 
-  console.log("Seed concluído: organização demo, 3 utilizadores (@demo.test), 1 evento publicado, 3 lotes, 2 portarias.");
+  console.log("Seed concluído: organização demo, 3 utilizadores + 1 super-admin (@demo.test), 1 evento publicado, 3 lotes, 2 portarias.");
 }
 
 main()

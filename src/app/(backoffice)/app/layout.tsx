@@ -1,4 +1,4 @@
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut, ShieldCheck, UserCog } from "lucide-react";
 import Link from "next/link";
 import { logoutAction } from "@/app/(auth)/actions";
 import { can } from "@/modules/identity/domain/auth-context";
@@ -35,9 +35,12 @@ export default async function BackofficeLayout({ children }: { children: React.R
           </div>
         </div>
         <div className="space-y-2">
-          <div className="flex items-center gap-2 rounded-xl bg-surface-low/80 px-3 py-2 text-xs text-on-surface-variant">
-            <ShieldCheck className="h-4 w-4 text-success" aria-hidden /> Sessão segura
-          </div>
+          <Link
+            href="/conta/seguranca"
+            className="flex items-center gap-2 rounded-xl bg-surface-low/80 px-3 py-2 text-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+          >
+            <ShieldCheck className="h-4 w-4 text-success" aria-hidden /> Segurança da conta
+          </Link>
         </div>
       </aside>
 
@@ -54,6 +57,13 @@ export default async function BackofficeLayout({ children }: { children: React.R
               <p className="text-sm font-semibold leading-tight">{ctx.userName}</p>
               <p className="text-xs text-muted">{ROLE_LABELS[ctx.role]}</p>
             </div>
+            <Link
+              href="/conta/seguranca"
+              aria-label="Segurança da conta"
+              className="flex h-10 items-center gap-2 rounded-xl bg-surface-low px-3 text-sm font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+            >
+              <UserCog className="h-4 w-4" aria-hidden /> <span className="hidden md:inline">Conta</span>
+            </Link>
             <form action={logoutAction}>
               <button
                 type="submit"

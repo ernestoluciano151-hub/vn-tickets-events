@@ -183,11 +183,61 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships Membership[]
-  sessions    Session[]
-  devices     Device[]
+  memberships   Membership[]
+  sessions      Session[]
+  devices       Device[]
+  mfa           UserMfa?
+  recoveryCodes MfaRecoveryCode[]
+  challenges    LoginChallenge[]
 
   @@map("users")
+}
+
+// 2FA por TOTP (ADR-0011). Os segredos são cifrados (AES-256-GCM, chave fora da BD).
+model UserMfa {
+  userId           String    @id @map("user_id") @db.Uuid
+  totpSecretEnc    String?   @map("totp_secret_enc")
+  enabledAt        DateTime? @map("enabled_at") @db.Timestamptz(3)
+  // Último passo TOTP aceite: impede reutilizar o mesmo código (replay).
+  lastUsedStep     BigInt?   @map("last_used_step")
+  pendingSecretEnc String?   @map("pending_secret_enc")
+  pendingExpiresAt DateTime? @map("pending_expires_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_mfa")
+}
+
+// Códigos de recuperação de uso único. Só o HMAC é guardado.
+model MfaRecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@map("mfa_recovery_codes")
+}
+
+// Passo intermédio do login com 2FA: password validada, falta o segundo fator.
+model LoginChallenge {
+  id             String   @id @default(uuid()) @db.Uuid
+  tokenHash      String   @unique @map("token_hash")
+  userId         String   @map("user_id") @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  attempts       Int      @default(0)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("login_challenges")
 }
 
 model Membership {
@@ -212,15 +262,17 @@ model Membership {
 }
 
 model Session {
-  id                   String   @id @default(uuid()) @db.Uuid
+  id                   String    @id @default(uuid()) @db.Uuid
   // Apenas o hash SHA-256 do token é guardado; o token vive só no cookie HttpOnly.
-  tokenHash            String   @unique @map("token_hash")
-  userId               String   @map("user_id") @db.Uuid
-  activeOrganizationId String?  @map("active_organization_id") @db.Uuid
-  expiresAt            DateTime @map("expires_at") @db.Timestamptz(3)
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastSeenAt           DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
-  userAgent            String?  @map("user_agent")
+  tokenHash            String    @unique @map("token_hash")
+  userId               String    @map("user_id") @db.Uuid
+  activeOrganizationId String?   @map("active_organization_id") @db.Uuid
+  expiresAt            DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt           DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  userAgent            String?   @map("user_agent")
+  // Última verificação do segundo fator nesta sessão (null = sessão só com password).
+  mfaVerifiedAt        DateTime? @map("mfa_verified_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

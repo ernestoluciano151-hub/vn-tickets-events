@@ -1,0 +1,98 @@
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getOrganizationSummary } from "@/modules/platform/application/admin";
+import { db } from "@/shared/infrastructure/db";
+import { Card, CardHeader, PageHeader, StatusPill } from "@/shared/ui/primitives";
+import { ExtendTrialForm, ReactivateOrgForm, SuspendOrgForm } from "../../../forms";
+import { requirePlatform } from "../../../platform-session";
+import { AUDIT_LABELS, OrgStatusPill } from "../../status";
+
+export const metadata = { title: "Organização · Plataforma" };
+
+const date = new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium" });
+const dateTime = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "short" });
+
+export default async function OrganizationDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  await requirePlatform(`/admin/organizacoes/${encodeURIComponent(id)}`);
+  const summary = await getOrganizationSummary(db, id);
+  if (!summary) notFound();
+  const { org, organizers, history } = summary;
+
+  return (
+    <div className="space-y-6">
+      <Link href="/admin/organizacoes" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+        <ArrowLeft className="h-4 w-4" aria-hidden /> Organizações
+      </Link>
+      <PageHeader eyebrow="Organização" title={org.name} description={org.slug} actions={<OrgStatusPill status={org.status} />} />
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+        <Card>
+          <CardHeader eyebrow="Resumo" title="Dados da organização" />
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+            <dt className="text-on-surface-variant">País / moeda</dt>
+            <dd className="font-semibold">{org.country} · {org.baseCurrency}</dd>
+            <dt className="text-on-surface-variant">Criada</dt>
+            <dd className="font-semibold">{date.format(org.createdAt)}</dd>
+            <dt className="text-on-surface-variant">Fim do período experimental</dt>
+            <dd className="font-semibold">{org.trialEndsAt ? date.format(org.trialEndsAt) : "—"}</dd>
+            <dt className="text-on-surface-variant">Membros · eventos · pedidos</dt>
+            <dd className="font-semibold tabular">{org._count.memberships} · {org._count.events} · {org._count.orders}</dd>
+          </dl>
+          <h3 className="label-caps mb-2 mt-6">Organizadores (contacto de suporte)</h3>
+          <ul className="divide-y divide-divider text-sm">
+            {organizers.map((m) => (
+              <li key={m.user.email} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>
+                  <span className="font-semibold">{m.user.name}</span>
+                  <span className="block text-xs text-muted">{m.user.email}</span>
+                </span>
+                <span className="flex gap-1.5">
+                  {m.user.mfa?.enabledAt ? <StatusPill tone="success" dot={false}>2FA</StatusPill> : <StatusPill tone="neutral" dot={false}>Sem 2FA</StatusPill>}
+                  {m.suspendedAt && <StatusPill tone="danger">Suspenso</StatusPill>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card>
+          <CardHeader eyebrow="Ações" title={org.status === "SUSPENDED" ? "Reativar" : "Gerir acesso"} />
+          {org.status === "SUSPENDED" ? (
+            <ReactivateOrgForm organizationId={org.id} />
+          ) : (
+            <div className="space-y-6">
+              {org.status === "TRIAL" && (
+                <div className="border-b border-divider pb-6">
+                  <ExtendTrialForm organizationId={org.id} />
+                </div>
+              )}
+              <SuspendOrgForm organizationId={org.id} />
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader eyebrow="Auditoria" title="Histórico da plataforma" />
+        {history.length === 0 ? (
+          <p className="text-sm text-on-surface-variant">Sem ações da plataforma sobre esta organização.</p>
+        ) : (
+          <ul className="divide-y divide-divider text-sm">
+            {history.map((h) => {
+              const meta = (h.metadata ?? {}) as { reason?: string };
+              return (
+                <li key={h.id} className="py-3">
+                  <p className="font-semibold">{AUDIT_LABELS[h.action] ?? h.action}</p>
+                  <p className="text-xs text-muted">{dateTime.format(h.createdAt)} · {h.actorEmail ?? "sistema"}</p>
+                  {meta.reason && <p className="mt-1 text-on-surface-variant">“{meta.reason}”</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}

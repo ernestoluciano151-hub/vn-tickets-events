@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { AppError } from "@/shared/domain/errors";
 import { recordAudit } from "@/shared/infrastructure/audit";
-import { publicCode, slugify } from "@/shared/infrastructure/crypto";
+import { publicCode, randomToken, sha256Hex, slugify } from "@/shared/infrastructure/crypto";
 import { type DbClient, isUniqueViolation } from "@/shared/infrastructure/db";
 import type { PrismaClient } from "@prisma/client";
 import { getDummyHash, hashPassword, verifyPassword } from "../infrastructure/password";
+import { isMfaEnabled, type MfaDeps, verifySecondFactor } from "./mfa";
 
 export const TRIAL_DAYS = 30;
 
@@ -79,4 +80,71 @@ export async function authenticate(
     throw new AppError("UNAUTHENTICATED", "Email ou password incorretos.");
   }
   return { userId: user.id };
+}
+
+/* ------------------------------------------------------------ Login com 2FA */
+
+export const LOGIN_CHALLENGE_TTL_MS = 5 * 60 * 1000;
+export const LOGIN_CHALLENGE_MAX_ATTEMPTS = 5;
+
+export type LoginStep = { mfaRequired: false } | { mfaRequired: true; challengeToken: string };
+
+/**
+ * Depois de a password (ou outro primeiro fator) ser validada: se o utilizador tem 2FA,
+ * cria um desafio de uso único (5 min, 5 tentativas) em vez de abrir sessão.
+ */
+export async function beginLogin(
+  db: DbClient,
+  input: { userId: string; organizationId: string | null },
+  now = Date.now(),
+): Promise<LoginStep> {
+  if (!(await isMfaEnabled(db, input.userId))) return { mfaRequired: false };
+  const challengeToken = randomToken(32);
+  await db.loginChallenge.deleteMany({ where: { OR: [{ userId: input.userId }, { expiresAt: { lt: new Date(now) } }] } });
+  await db.loginChallenge.create({
+    data: {
+      tokenHash: sha256Hex(challengeToken),
+      userId: input.userId,
+      organizationId: input.organizationId,
+      expiresAt: new Date(now + LOGIN_CHALLENGE_TTL_MS),
+    },
+  });
+  return { mfaRequired: true, challengeToken };
+}
+
+/** Conclui o desafio com um código TOTP ou de recuperação. O desafio é de uso único. */
+export async function completeLoginChallenge(
+  db: DbClient,
+  deps: MfaDeps,
+  challengeToken: string,
+  code: string,
+): Promise<{ userId: string; organizationId: string | null; method: "totp" | "recovery" }> {
+  const now = new Date((deps.now ?? Date.now)());
+  const expired = () => new AppError("UNAUTHENTICATED", "A verificação expirou. Inicie sessão novamente.");
+  if (!challengeToken || challengeToken.length > 128) throw expired();
+  const challenge = await db.loginChallenge.findUnique({ where: { tokenHash: sha256Hex(challengeToken) } });
+  if (!challenge || challenge.expiresAt <= now) throw expired();
+
+  // Conta a tentativa antes de verificar (pedidos concorrentes não ultrapassam o limite).
+  const counted = await db.loginChallenge.updateMany({
+    where: { id: challenge.id, attempts: { lt: LOGIN_CHALLENGE_MAX_ATTEMPTS }, expiresAt: { gt: now } },
+    data: { attempts: { increment: 1 } },
+  });
+  if (counted.count !== 1) {
+    await db.loginChallenge.deleteMany({ where: { id: challenge.id } });
+    throw expired();
+  }
+
+  const method = await verifySecondFactor(db, deps, challenge.userId, code);
+  if (!method) {
+    if (challenge.attempts + 1 >= LOGIN_CHALLENGE_MAX_ATTEMPTS) {
+      await db.loginChallenge.deleteMany({ where: { id: challenge.id } });
+      throw new AppError("UNAUTHENTICATED", "Demasiadas tentativas. Inicie sessão novamente.");
+    }
+    await recordAudit(db, { actorUserId: challenge.userId, action: "auth.mfa_failed", entityType: "User", entityId: challenge.userId });
+    throw new AppError("UNAUTHENTICATED", "Código inválido ou já utilizado.", { code: "Código inválido ou já utilizado." });
+  }
+  const consumed = await db.loginChallenge.deleteMany({ where: { id: challenge.id } });
+  if (consumed.count !== 1) throw expired();
+  return { userId: challenge.userId, organizationId: challenge.organizationId, method };
 }
