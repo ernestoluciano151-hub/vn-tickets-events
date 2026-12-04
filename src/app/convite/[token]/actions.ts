@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { acceptInvitation } from "@/modules/identity/application/team";
-import { endSession, startSession } from "@/modules/identity/infrastructure/next-session";
+import { beginLogin } from "@/modules/identity/application/auth";
+import { endSession, setChallengeCookie, startSession } from "@/modules/identity/infrastructure/next-session";
 import { formValues, toActionError } from "@/shared/application/action-helpers";
 import type { ActionState } from "@/shared/application/action-state";
 import { sha256Hex } from "@/shared/infrastructure/crypto";
@@ -27,8 +28,15 @@ export async function acceptInvitationAction(token: string, _prev: ActionState, 
     });
     // Termina qualquer sessão anterior neste browser antes de abrir a nova.
     await endSession();
-    await startSession(userId, organizationId, userAgent);
-    if (role === "GATE_OPERATOR" || role === "GATE_CHIEF") destination = "/app/checkin";
+    // Conta existente com 2FA: o convite e a password não chegam — falta o segundo fator.
+    const step = await beginLogin(db, { userId, organizationId });
+    if (step.mfaRequired) {
+      await setChallengeCookie(step.challengeToken);
+      destination = "/entrar/verificar";
+    } else {
+      await startSession(userId, organizationId, userAgent);
+      if (role === "GATE_OPERATOR" || role === "GATE_CHIEF") destination = "/app/checkin";
+    }
   } catch (error) {
     return toActionError(error, values);
   }

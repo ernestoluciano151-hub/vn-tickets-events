@@ -13,4 +13,4 @@
 ## Consequências
 + Revogação simples e auditável; sem segredos de assinatura de sessão a rodar.
 − Uma leitura à BD por pedido autenticado (mitigado por `cache()` por pedido e índice único em `token_hash`).
-− 2FA e recuperação de password pendentes (esta última depende de fornecedor de email).
+− Recuperação de password pendente (depende de fornecedor de email). A 2FA e a área de plataforma foram implementadas no ADR-0011.

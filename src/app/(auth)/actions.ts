@@ -1,18 +1,45 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { authenticate, loginSchema, registerOrganizer, registerSchema } from "@/modules/identity/application/auth";
-import { endSession, startSession } from "@/modules/identity/infrastructure/next-session";
+import {
+  authenticate,
+  beginLogin,
+  completeLoginChallenge,
+  loginSchema,
+  registerOrganizer,
+  registerSchema,
+} from "@/modules/identity/application/auth";
+import { homePathFor } from "@/modules/identity/application/sessions";
+import {
+  clearChallengeCookie,
+  endSession,
+  mfaDeps,
+  readChallengeCookie,
+  setChallengeCookie,
+  startSession,
+} from "@/modules/identity/infrastructure/next-session";
 import { formValues, toActionError } from "@/shared/application/action-helpers";
 import type { ActionState } from "@/shared/application/action-state";
+import { isAppError } from "@/shared/domain/errors";
 import { parseOrThrow } from "@/shared/application/validation";
 import { recordAudit } from "@/shared/infrastructure/audit";
 import { db } from "@/shared/infrastructure/db";
 import { enforceRateLimit } from "@/shared/infrastructure/rate-limit";
 import { currentRequestMeta } from "@/shared/infrastructure/request";
+import { sha256Hex } from "@/shared/infrastructure/crypto";
+
+/** Destino após abrir sessão: backoffice, área de plataforma ou segurança da conta. */
+async function homeAfterLogin(userId: string): Promise<string> {
+  const [memberships, user] = await Promise.all([
+    db.membership.count({ where: { userId, suspendedAt: null, organization: { status: { not: "SUSPENDED" } } } }),
+    db.user.findUnique({ where: { id: userId }, select: { isSuperAdmin: true } }),
+  ]);
+  return homePathFor({ hasOrganization: memberships > 0, isSuperAdmin: !!user?.isSuperAdmin });
+}
 
 export async function loginAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const values = formValues(form);
+  let destination: string;
   try {
     const { ip, userAgent, requestId } = await currentRequestMeta();
     const input = parseOrThrow(loginSchema, { email: form.get("email"), password: form.get("password") });
@@ -23,16 +50,69 @@ export async function loginAction(_prev: ActionState, form: FormData): Promise<A
     );
     try {
       const { userId } = await authenticate(db, input);
-      await startSession(userId, null, userAgent);
-      await recordAudit(db, { actorUserId: userId, action: "auth.login", entityType: "User", entityId: userId, requestId });
+      const step = await beginLogin(db, { userId, organizationId: null });
+      if (step.mfaRequired) {
+        // Password correta, mas falta o segundo fator: ainda não há sessão.
+        await setChallengeCookie(step.challengeToken);
+        destination = "/entrar/verificar";
+      } else {
+        await startSession(userId, null, userAgent);
+        await recordAudit(db, { actorUserId: userId, action: "auth.login", entityType: "User", entityId: userId, requestId, metadata: { mfa: false } });
+        destination = await homeAfterLogin(userId);
+      }
     } catch (error) {
-      await recordAudit(db, { action: "auth.login_failed", entityType: "User", requestId, metadata: { reason: "invalid_credentials" } });
+      if (isAppError(error) && error.code === "UNAUTHENTICATED") {
+        await recordAudit(db, { action: "auth.login_failed", entityType: "User", requestId, metadata: { reason: "invalid_credentials" } });
+      }
       throw error;
     }
   } catch (error) {
     return toActionError(error, values);
   }
-  redirect("/app");
+  redirect(destination);
+}
+
+/** Segundo passo do login: código da app autenticadora ou código de recuperação. */
+export async function verifyLoginAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  let destination: string;
+  try {
+    const { ip, userAgent, requestId } = await currentRequestMeta();
+    const token = await readChallengeCookie();
+    if (!token) return { ok: false, message: "A verificação expirou. Inicie sessão novamente." };
+    await enforceRateLimit(
+      { key: `mfa:ip:${ip}`, limit: 30, windowSeconds: 15 * 60 },
+      { key: `mfa:challenge:${sha256Hex(token).slice(0, 32)}`, limit: 10, windowSeconds: 15 * 60 },
+    );
+    const code = String(form.get("code") ?? "").slice(0, 32);
+    let result: Awaited<ReturnType<typeof completeLoginChallenge>>;
+    try {
+      result = await completeLoginChallenge(db, mfaDeps(), token, code);
+    } catch (error) {
+      // Desafio esgotado ou expirado: limpar o cookie para recomeçar pelo login.
+      if (isAppError(error) && /Inicie sessão novamente/.test(error.message)) await clearChallengeCookie();
+      throw error;
+    }
+    await clearChallengeCookie();
+    await endSession();
+    await startSession(result.userId, result.organizationId, userAgent, { mfaVerified: true });
+    await recordAudit(db, {
+      actorUserId: result.userId,
+      action: "auth.login",
+      entityType: "User",
+      entityId: result.userId,
+      requestId,
+      metadata: { mfa: true, method: result.method },
+    });
+    destination = await homeAfterLogin(result.userId);
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect(destination);
+}
+
+export async function cancelLoginChallengeAction(): Promise<void> {
+  await clearChallengeCookie();
+  redirect("/entrar");
 }
 
 export async function registerAction(_prev: ActionState, form: FormData): Promise<ActionState> {

@@ -23,6 +23,10 @@ Fluxo de demonstração: `/` → evento "Summit de Negócios Demo" → comprar �
 
 No terminal de check-in, **Modo offline → Preparar este terminal** descarrega a lista do evento para validar sem rede (entradas provisórias, sincronizadas quando a ligação volta). O teste offline deve ser feito com `npm run build` (o modo dev não é representativo).
 
+**Segurança da conta:** em `/conta/seguranca` cada utilizador ativa a verificação em dois passos (app autenticadora + códigos de recuperação) e vê as sessões ativas. **Plataforma:** `admin@demo.test` (seed) é super-admin; no primeiro acesso a `/admin` tem de configurar a 2FA. Em produção, o papel atribui-se só por linha de comando: `npm run admin:super -- grant <email>` (ver ADR-0011).
+
+Ao atualizar um `.env` antigo, `npm run setup:env -- --add-missing` acrescenta as chaves novas (ex.: `MFA_ENCRYPTION_KEY`) sem alterar as existentes.
+
 Para o dashboard do evento atualizar em tempo real, o worker (`npm run worker:outbox`) tem de estar a correr; sem ele, a página atualiza periodicamente.
 
 ## Verificações

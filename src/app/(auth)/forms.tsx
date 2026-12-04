@@ -1,11 +1,11 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { KeyRound, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
 import { initialActionState } from "@/shared/application/action-state";
 import { Alert, Button, Field, Input, Select } from "@/shared/ui/primitives";
-import { loginAction, registerAction } from "./actions";
+import { cancelLoginChallengeAction, loginAction, registerAction, verifyLoginAction } from "./actions";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(loginAction, initialActionState);
@@ -75,5 +75,49 @@ export function RegisterForm() {
         </Link>
       </p>
     </form>
+  );
+}
+
+export function VerifyLoginForm() {
+  const [state, action, pending] = useActionState(verifyLoginAction, initialActionState);
+  const err = state.fieldErrors ?? {};
+  return (
+    <div className="glass space-y-4 p-6">
+      <form action={action} className="space-y-4" noValidate>
+        <div>
+          <span className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-brand/10 text-brand">
+            <KeyRound className="h-5 w-5" aria-hidden />
+          </span>
+          <h1 className="text-2xl font-bold">Verificação em dois passos</h1>
+          <p className="mt-1 text-sm text-on-surface-variant">
+            Introduza o código de 6 dígitos da sua app autenticadora.
+          </p>
+        </div>
+        {state.message && !err.code && <Alert tone="danger">{state.message}</Alert>}
+        <Field label="Código" name="code" error={err.code} hint="Sem acesso à app? Use um dos seus códigos de recuperação (ex.: ABCDE-12345).">
+          <Input
+            id="code"
+            name="code"
+            inputMode="text"
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={16}
+            required
+            autoFocus
+            className="font-mono text-lg tracking-[0.3em]"
+            invalid={!!err.code}
+          />
+        </Field>
+        <Button type="submit" className="w-full" disabled={pending}>
+          {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Verificar
+        </Button>
+      </form>
+      <form action={cancelLoginChallengeAction}>
+        <button type="submit" className="w-full text-center text-sm font-semibold text-brand hover:underline">
+          Voltar ao início de sessão
+        </button>
+      </form>
+    </div>
   );
 }

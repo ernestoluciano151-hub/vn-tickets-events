@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getAuthContext } from "@/modules/identity/infrastructure/next-session";
+import { homePathFor } from "@/modules/identity/application/sessions";
+import { getAccountContext } from "@/modules/identity/infrastructure/next-session";
 import { BrandMark } from "@/shared/ui/primitives";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  if (await getAuthContext()) redirect("/app");
+  const account = await getAccountContext();
+  if (account) redirect(homePathFor(account));
   return (
     <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-surface px-4 py-10">
       <div className="pointer-events-none absolute -left-40 -top-40 h-[30rem] w-[30rem] rounded-full bg-brand/15 blur-3xl" aria-hidden />

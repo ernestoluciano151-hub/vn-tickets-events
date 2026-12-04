@@ -13,6 +13,15 @@ npm run setup:env        # ou criar .env a partir de .env.example num ambiente s
 ```
 Rever o `.env`: `NODE_ENV=production`, `APP_URL=https://<domínio>`, `TRUST_PROXY_HOPS=1`, `PAYMENTS_MODE=mock` até haver gateway aprovado. **Não** definir `SEED_DEMO_PASSWORD` em produção. Permissões `chmod 600 .env`.
 
+**`MFA_ENCRYPTION_KEY`** cifra os segredos TOTP (ADR-0011). Guardar uma cópia num cofre de segredos, **separada** dos backups da BD: sem ela, todos os utilizadores têm de reconfigurar a 2FA; com ela junto da BD, uma fuga de backups expõe os segredos.
+
+Super-admin (depois de a conta existir, criada por registo ou convite):
+```bash
+npm run admin:super -- grant <email>     # requer acesso à BD (DATABASE_URL); 'list' mostra os atuais
+```
+Execução dentro do contentor (imagem `migrate`, que inclui `tsx`) ainda não foi testada.
+No primeiro acesso a `/admin`, a conta tem de configurar a 2FA.
+
 ## 2. Construir e migrar
 ```bash
 docker compose --profile app build

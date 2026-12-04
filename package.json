@@ -15,6 +15,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
+    "admin:super": "tsx scripts/super-admin.ts",
     "postinstall": "prisma generate",
     "worker:outbox": "tsx scripts/outbox-worker.ts",
     "check": "npm run lint && npm run typecheck && npm run test",
