@@ -1,7 +1,7 @@
 # Plano de implementação
 
 Estados: `done` · `in progress` · `todo` · `blocked` (bloqueado por decisão/credencial externa).
-Atualizado: 2026-12-03.
+Atualizado: 2026-12-04.
 
 ## Fase 0 — Fundações
 
@@ -12,7 +12,7 @@ Atualizado: 2026-12-03.
 | Geração de `.env` com segredos aleatórios | done | `npm run setup:env` — recusa sobrescrever, nunca imprime |
 | Prisma schema + migrações + constraints SQL | done | CHECK, índices únicos parciais, trigger append-only no ledger |
 | Logger JSON com redação de segredos | done | |
-| Lint, typecheck, testes (Vitest unit + integração) | done | 99 testes |
+| Lint, typecheck, testes (Vitest unit + integração) | done | 117 testes |
 | Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
 | Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
 | Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
@@ -50,7 +50,7 @@ Atualizado: 2026-12-03.
 | Envio de bilhetes por email | blocked | Requer fornecedor de email aprovado |
 | Check-in offline (PWA, lista local, sync) | done | ADR-0009 — decisão provisória por hash do QR, fila em IndexedDB, sincronização idempotente, conflitos visíveis no dashboard; service worker só em `/app/checkin`. Verificado em Chromium com rede desligada (build de produção) |
 | Tempo real por SSE | done | ADR-0008 — sinais via outbox → Redis → SSE; fallback para polling |
-| Cupões de desconto | todo | Modelo `DiscountCoupon` existe |
+| Cupões de desconto | done | ADR-0012 — por evento, percentagem ou valor fixo, lotes abrangidos, limite garantido sob concorrência (reserva no checkout, libertação ao expirar/cancelar), validade, ativar/desativar, auditoria; página `/app/eventos/:id/cupoes`. Sem cupões de 100% nem cumulação |
 
 ## Fase 3 — Financeiro e pagamentos reais
 

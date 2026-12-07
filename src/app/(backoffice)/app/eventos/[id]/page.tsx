@@ -1,4 +1,4 @@
-import { Banknote, DoorOpen, ExternalLink, Gauge, ScanLine, Ticket, Users } from "lucide-react";
+import { Banknote, DoorOpen, ExternalLink, Gauge, ScanLine, Ticket, TicketPercent, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getEventMetrics } from "@/modules/checkin/application/event-metrics";
 import { can } from "@/modules/identity/domain/auth-context";
@@ -55,6 +55,11 @@ export default async function EventDashboardPage({ params }: { params: Promise<{
             {can(ctx, "attendee.read") && (
               <ButtonLink href={`/app/eventos/${event.id}/participantes`} variant="secondary">
                 <Users className="h-4 w-4" aria-hidden /> Participantes
+              </ButtonLink>
+            )}
+            {(can(ctx, "batch.write") || can(ctx, "finance.read")) && (
+              <ButtonLink href={`/app/eventos/${event.id}/cupoes`} variant="secondary">
+                <TicketPercent className="h-4 w-4" aria-hidden /> Cupões
               </ButtonLink>
             )}
             {can(ctx, "checkin.perform") && event.status === "PUBLISHED" && (

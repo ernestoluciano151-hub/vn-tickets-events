@@ -1,8 +1,9 @@
 import type { PrismaClient } from "@prisma/client";
 import { logger } from "@/shared/infrastructure/logger";
+import { releaseOrderHolds } from "./holds";
 
 /**
- * Liberta stock de pedidos cuja reserva expirou sem confirmação de pagamento.
+ * Liberta stock (e cupões) de pedidos cuja reserva expirou sem confirmação de pagamento.
  * Cada pedido é processado na sua própria transação; a transição PENDING_PAYMENT → EXPIRED
  * é condicional, pelo que corre em segurança em paralelo com a confirmação de pagamentos.
  */
@@ -31,13 +32,7 @@ export async function releaseExpiredReservations(
           data: { status: "EXPIRED" },
         });
         if (count !== 1) return false;
-        const items = await tx.orderItem.findMany({ where: { orderId: id }, orderBy: { batchId: "asc" } });
-        for (const item of items) {
-          await tx.$executeRaw`
-            UPDATE ticket_batches
-               SET quantity_reserved = quantity_reserved - ${item.quantity}, updated_at = now()
-             WHERE id = ${item.batchId}::uuid AND quantity_reserved >= ${item.quantity}`;
-        }
+        await releaseOrderHolds(tx, id);
         await tx.payment.updateMany({ where: { orderId: id, status: "PENDING" }, data: { status: "CANCELLED" } });
         return true;
       });

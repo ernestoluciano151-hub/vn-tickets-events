@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCheckoutGateway } from "@/modules/payments/infrastructure/registry";
 import { startCheckout } from "@/modules/ticketing/application/checkout";
+import { previewCoupon } from "@/modules/ticketing/application/coupons";
 import { formValues, toActionError } from "@/shared/application/action-helpers";
 import type { ActionState } from "@/shared/application/action-state";
 import { getEnv } from "@/shared/infrastructure/env";
@@ -34,6 +35,7 @@ export async function checkoutAction(_prev: ActionState, form: FormData): Promis
         buyerName: form.get("buyerName"),
         buyerEmail: form.get("buyerEmail"),
         buyerTaxId: form.get("buyerTaxId") ?? undefined,
+        couponCode: form.get("couponCode") ?? undefined,
         items,
       },
       {
@@ -59,4 +61,27 @@ export async function checkoutAction(_prev: ActionState, form: FormData): Promis
     return toActionError(error, values);
   }
   redirect(redirectTo);
+}
+
+export interface CouponPreview {
+  ok: boolean;
+  message?: string;
+  coupon?: { code: string; type: "PERCENTAGE" | "FIXED_AMOUNT"; value: string; batchIds: string[] };
+}
+
+/**
+ * Pré-visualização do cupão no resumo da compra. Limitada por IP para dificultar a adivinhação
+ * de códigos; o desconto final é sempre recalculado no servidor durante o checkout.
+ */
+export async function previewCouponAction(eventSlug: string, code: string): Promise<CouponPreview> {
+  try {
+    const { ip } = await currentRequestMeta();
+    await enforceRateLimit({ key: `coupon-preview:ip:${ip}`, limit: 20, windowSeconds: 10 * 60 });
+    if (typeof eventSlug !== "string" || typeof code !== "string") return { ok: false, message: "Código de cupão inválido." };
+    const c = await previewCoupon(db, eventSlug, code);
+    return { ok: true, coupon: { code: c.code, type: c.type, value: c.value.toString(), batchIds: [...c.batchIds] } };
+  } catch (error) {
+    const state = toActionError(error);
+    return { ok: false, message: state.fieldErrors?.couponCode ?? state.message };
+  }
 }

@@ -6,6 +6,8 @@ import { publicCode } from "@/shared/infrastructure/crypto";
 import { logger } from "@/shared/infrastructure/logger";
 import type { PaymentGateway } from "@/modules/payments/domain/gateway";
 import { priceOrder } from "../domain/pricing";
+import { type ResolvedCoupon, reserveCouponUse, resolveCoupon } from "./coupons";
+import { releaseOrderHolds } from "./holds";
 import { orderAccessToken } from "./order-access";
 import { releaseExpiredReservations } from "./reservations";
 
@@ -26,6 +28,12 @@ export const checkoutSchema = z.object({
   items: z
     .array(z.object({ batchId: z.uuid(), quantity: z.number().int().min(0).max(MAX_TICKETS_PER_ORDER) }))
     .max(20),
+  couponCode: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .transform((v) => v || undefined),
 });
 export type CheckoutInput = z.input<typeof checkoutSchema>;
 
@@ -47,8 +55,9 @@ export interface CheckoutResult {
  * Inicia uma compra:
  *  1. Idempotência pela `idempotencyKey` do formulário.
  *  2. Reserva de stock com UPDATE condicional (impede overselling sob concorrência).
- *  3. Pedido + linhas com snapshot de preço/moeda + pagamento PENDING, na mesma transação.
- *  4. Criação do checkout no provider FORA da transação (sem chamadas externas com locks).
+ *  3. Cupão (opcional): utilização reservada com UPDATE condicional na mesma transação.
+ *  4. Pedido + linhas com snapshot de preço/moeda + pagamento PENDING, na mesma transação.
+ *  5. Criação do checkout no provider FORA da transação (sem chamadas externas com locks).
  * O pedido só passa a PAID através de confirmação server-to-server (webhook).
  */
 export async function startCheckout(db: PrismaClient, raw: unknown, deps: CheckoutDeps): Promise<CheckoutResult> {
@@ -91,8 +100,21 @@ export async function startCheckout(db: PrismaClient, raw: unknown, deps: Checko
     }
     return { batch, quantity: item.quantity };
   });
-  const pricing = priceOrder(event.currency, lines);
-  if (pricing.total.amountMinor <= 0n) throw new AppError("VALIDATION", "Total inválido.");
+  let coupon: ResolvedCoupon | undefined;
+  if (input.couponCode) coupon = await resolveCoupon(db, event.id, input.couponCode, now);
+
+  const pricing = priceOrder(event.currency, lines, coupon);
+  if (coupon && pricing.discount.amountMinor <= 0n) {
+    const message = "O cupão não se aplica aos bilhetes selecionados.";
+    throw new AppError("VALIDATION", message, { couponCode: message });
+  }
+  if (pricing.total.amountMinor <= 0n) {
+    // Pedidos gratuitos precisam de um fluxo sem pagamento, que ainda não existe.
+    const message = coupon
+      ? "O desconto cobre o valor total do pedido; acrescente bilhetes ou use outro cupão."
+      : "Total inválido.";
+    throw new AppError("VALIDATION", message, coupon ? { couponCode: message } : undefined);
+  }
 
   const reservationExpiresAt = new Date(now.getTime() + deps.reservationMinutes * 60_000);
   const orderCode = publicCode("VN", 2, 4);
@@ -110,6 +132,8 @@ export async function startCheckout(db: PrismaClient, raw: unknown, deps: Checko
         throw new AppError("SOLD_OUT", `Já não há bilhetes suficientes no lote "${line.batch.name}".`);
       }
     }
+    // Reserva a utilização do cupão na mesma transação: se falhar, os lugares também não ficam presos.
+    if (coupon) await reserveCouponUse(tx, coupon.id, now);
     const order = await tx.order.create({
       data: {
         organizationId: event.organizationId,
@@ -122,6 +146,8 @@ export async function startCheckout(db: PrismaClient, raw: unknown, deps: Checko
         currency: pricing.currency,
         subtotalMinor: pricing.subtotal.amountMinor,
         discountMinor: pricing.discount.amountMinor,
+        couponId: coupon?.id,
+        couponCode: coupon?.code,
         totalMinor: pricing.total.amountMinor,
         reservationExpiresAt,
         items: {
@@ -187,7 +213,7 @@ async function resumeExisting(
   };
 }
 
-/** Cancela um pedido pendente e liberta a reserva (condicional e idempotente). */
+/** Cancela um pedido pendente e liberta a reserva e o cupão (condicional e idempotente). */
 export async function cancelPendingOrder(db: PrismaClient, orderId: string, reason: string): Promise<boolean> {
   return db.$transaction(async (tx) => {
     const { count } = await tx.order.updateMany({
@@ -195,12 +221,7 @@ export async function cancelPendingOrder(db: PrismaClient, orderId: string, reas
       data: { status: "CANCELLED" },
     });
     if (count !== 1) return false;
-    const items = await tx.orderItem.findMany({ where: { orderId }, orderBy: { batchId: "asc" } });
-    for (const item of items) {
-      await tx.$executeRaw`
-        UPDATE ticket_batches SET quantity_reserved = quantity_reserved - ${item.quantity}, updated_at = now()
-         WHERE id = ${item.batchId}::uuid AND quantity_reserved >= ${item.quantity}`;
-    }
+    await releaseOrderHolds(tx, orderId);
     await tx.payment.updateMany({
       where: { orderId, status: "PENDING" },
       data: { status: "CANCELLED", failureReason: reason.slice(0, 200) },

@@ -94,7 +94,39 @@ async function main() {
     });
   }
 
-  console.log("Seed concluído: organização demo, 3 utilizadores + 1 super-admin (@demo.test), 1 evento publicado, 3 lotes, 2 portarias.");
+  // Cupões de demonstração: 10% em todos os lotes; 5 000 Kz só no lote Geral.
+  const geral = await db.ticketBatch.findFirst({ where: { eventId: event.id, name: "Geral" }, select: { id: true } });
+  await db.discountCoupon.upsert({
+    where: { eventId_code: { eventId: event.id, code: "DEMO10" } },
+    update: {},
+    create: {
+      organizationId: org.id,
+      eventId: event.id,
+      code: "DEMO10",
+      description: "Demonstração — 10% em todos os lotes",
+      type: "PERCENTAGE",
+      value: 1_000n,
+      maxRedemptions: 100,
+    },
+  });
+  if (geral) {
+    await db.discountCoupon.upsert({
+      where: { eventId_code: { eventId: event.id, code: "GERAL5000" } },
+      update: {},
+      create: {
+        organizationId: org.id,
+        eventId: event.id,
+        code: "GERAL5000",
+        description: "Demonstração — 5 000 Kz no lote Geral",
+        type: "FIXED_AMOUNT",
+        value: 500_000n,
+        maxRedemptions: 50,
+        batches: { create: [{ batchId: geral.id }] },
+      },
+    });
+  }
+
+  console.log("Seed concluído: organização demo, 3 utilizadores + 1 super-admin (@demo.test), 1 evento publicado, 3 lotes, 2 portarias, 2 cupões.");
 }
 
 main()
