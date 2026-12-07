@@ -3,6 +3,7 @@ import { AppError } from "@/shared/domain/errors";
 import { enqueueOutbox, recordAudit } from "@/shared/infrastructure/audit";
 import type { Tx } from "@/shared/infrastructure/db";
 import { logger } from "@/shared/infrastructure/logger";
+import { reclaimCouponUse } from "@/modules/ticketing/application/coupons";
 import { issueTicketsForOrder, type QrSigner } from "@/modules/ticketing/application/issue-tickets";
 import type { VerifiedWebhookEvent } from "../domain/gateway";
 
@@ -108,6 +109,18 @@ export async function applyPaymentEvent(
         return "PAYMENT_REVIEW";
       }
       await tx.order.update({ where: { id: payment.orderId }, data: { status: "PAID", paidAt: new Date() } });
+      // A expiração devolveu a utilização do cupão; volta a contá-la. Se o limite já foi atingido
+      // por outros pedidos, o preço pago mantém-se (o comprador não tem culpa) e fica auditado.
+      if (payment.order.couponId && !(await reclaimCouponUse(tx, payment.order.couponId))) {
+        await recordAudit(tx, {
+          organizationId: payment.organizationId,
+          action: "coupon.limit_exceeded_on_late_payment",
+          entityType: "DiscountCoupon",
+          entityId: payment.order.couponId,
+          metadata: { orderId: payment.orderId, code: payment.order.couponCode },
+        });
+        logger.warn("coupon.limit_exceeded_on_late_payment", { orderId: payment.orderId });
+      }
     }
 
     const issued = await issueTicketsForOrder(tx, payment.orderId, sign);

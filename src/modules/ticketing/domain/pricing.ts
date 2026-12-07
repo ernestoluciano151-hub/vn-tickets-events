@@ -1,4 +1,5 @@
 import { type CurrencyCode, type Money, money, multiplyMoney, sumMoney } from "@/shared/domain/money";
+import { type CouponTerms, computeDiscount } from "./coupons";
 
 export interface PricedBatch {
   id: string;
@@ -25,14 +26,16 @@ export interface OrderPricing {
   lines: PricedLine[];
   subtotal: Money;
   discount: Money;
+  /** Subtotal das linhas abrangidas pelo cupão (0 sem cupão). */
+  eligibleSubtotal: Money;
   total: Money;
 }
 
 /**
  * Calcula o snapshot de preços do pedido. Todas as linhas têm de estar na moeda do evento.
- * Descontos/cupões ainda não aplicados (fase 5) — `discount` é sempre 0.
+ * Com cupão, o desconto incide sobre as linhas abrangidas (ver `computeDiscount`).
  */
-export function priceOrder(currency: CurrencyCode, lines: readonly CartLine[]): OrderPricing {
+export function priceOrder(currency: CurrencyCode, lines: readonly CartLine[], coupon?: CouponTerms): OrderPricing {
   if (lines.length === 0) throw new Error("O pedido não tem linhas");
   const priced = lines.map<PricedLine>(({ batch, quantity }) => {
     if (batch.currency !== currency) throw new Error("Moeda do lote diferente da moeda do evento");
@@ -49,6 +52,18 @@ export function priceOrder(currency: CurrencyCode, lines: readonly CartLine[]): 
     priced.map((l) => l.lineTotal),
     currency,
   );
-  const discount = money(0n, currency);
-  return { currency, lines: priced, subtotal, discount, total: money(subtotal.amountMinor - discount.amountMinor, currency) };
+  const { discountMinor, eligibleSubtotalMinor } = coupon
+    ? computeDiscount(
+        priced.map((l) => ({ batchId: l.batchId, lineTotalMinor: l.lineTotal.amountMinor })),
+        coupon,
+      )
+    : { discountMinor: 0n, eligibleSubtotalMinor: 0n };
+  return {
+    currency,
+    lines: priced,
+    subtotal,
+    discount: money(discountMinor, currency),
+    eligibleSubtotal: money(eligibleSubtotalMinor, currency),
+    total: money(subtotal.amountMinor - discountMinor, currency),
+  };
 }

@@ -31,6 +31,7 @@ Cada módulo tem `domain/` (regras puras, sem I/O), `application/` (casos de uso
 - **Autorização:** `requireAuth(permission)` em páginas/ações; `assertCan` nos casos de uso. Papéis em `identity/domain/permissions.ts`.
 - **2FA e plataforma:** TOTP com segredo cifrado (`MFA_ENCRYPTION_KEY`) e login em dois passos (desafio sem sessão). A área `/admin` (módulo `platform`) exige super-admin + 2FA + verificação na sessão há < 60 min, relidos da BD em cada ação; não acede a dados pessoais dos tenants (ADR-0011).
 - **Stock:** reserva por `UPDATE ... WHERE quantity_sold + quantity_reserved + q <= quantity_total`, com `CHECK` na tabela. Sem locks de aplicação.
+- **Cupões:** a utilização é reservada no checkout com `UPDATE ... WHERE times_redeemed < max_redemptions` na mesma transação dos lugares e libertada com eles; o desconto fica congelado no pedido (`coupon_id`, `coupon_code`, `discount_minor`) (ADR-0012).
 - **Check-in:** `UPDATE tickets SET status='CHECKED_IN' WHERE id=$1 AND status='VALID'` + índice único parcial (um `ACCEPTED` por bilhete). Todas as tentativas ficam em `checkin_logs`. Redis **não** participa na decisão (ADR-0003).
 - **Check-in offline:** o terminal decide **provisoriamente** com uma lista local (hashes dos QR, sem emails) e sincroniza depois; o servidor reaplica a mesma transição e regista `local_result` vs `result`, marcando conflitos. Idempotência por `(organization_id, client_scan_id)` (ADR-0009).
 - **Pagamentos:** o estado "pago" só muda por webhook verificado (assinatura + janela temporal + deduplicação por `(provider, externalEventId)`), nunca pelo redirect do browser. Valor e moeda são comparados com o pedido; divergências → `PAYMENT_REVIEW`.
@@ -56,4 +57,4 @@ CSP com nonce por pedido (`src/proxy.ts`), HSTS em produção, `X-Frame-Options:
 
 ## Decisões
 
-Ver `docs/decisions/` (ADR-0001 a ADR-0011).
+Ver `docs/decisions/` (ADR-0001 a ADR-0012).

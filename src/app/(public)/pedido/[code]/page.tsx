@@ -75,6 +75,12 @@ export default async function OrderPage({ params, searchParams }: Props) {
         <div className="text-left sm:text-right">
           <StatusPill tone={status.tone}>{status.label}</StatusPill>
           <p className="tabular mt-2 font-display text-2xl font-bold">{fmtMoney(order.totalMinor, order.currency)}</p>
+          {order.discountMinor > 0n && (
+            <p className="tabular text-xs text-on-surface-variant">
+              Subtotal {fmtMoney(order.subtotalMinor, order.currency)} · desconto {order.couponCode}{" "}
+              <span className="text-success-ink">−{fmtMoney(order.discountMinor, order.currency)}</span>
+            </p>
+          )}
         </div>
       </header>
 

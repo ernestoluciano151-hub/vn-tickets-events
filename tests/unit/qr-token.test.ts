@@ -26,7 +26,10 @@ describe("QR token Ed25519", () => {
     const [p, body, sig] = token.split(".");
     const forgedBody = Buffer.from(JSON.stringify({ ...payload, t: randomUUID() })).toString("base64url");
     expect(verifyQrToken(keys, `${p}.${forgedBody}.${sig}`)).toBeNull();
-    expect(verifyQrToken(keys, `${p}.${body}.${sig.slice(0, -2)}AA`)).toBeNull();
+    // Altera sempre um byte da assinatura (trocar o fim por "AA" falhava quando já terminava em "AA").
+    const tampered = Buffer.from(sig, "base64url");
+    tampered[0] ^= 0xff;
+    expect(verifyQrToken(keys, `${p}.${body}.${tampered.toString("base64url")}`)).toBeNull();
     expect(verifyQrToken({ publicKey: other.publicKey }, token)).toBeNull();
     expect(verifyQrToken(keys, "VN1.abc")).toBeNull();
     expect(verifyQrToken(keys, "qualquer-texto")).toBeNull();

@@ -47,6 +47,12 @@ export function zonedLocalToUtc(local: string, timeZone: string): Date {
   return new Date(guess);
 }
 
+/** Inverso de `zonedLocalToUtc`: instante UTC → "YYYY-MM-DDTHH:mm" na hora local do fuso (para inputs). */
+export function utcToZonedLocal(date: Date, timeZone: string): string {
+  const local = new Date(Math.floor(date.getTime() / 60_000) * 60_000 + offsetMs(date, timeZone));
+  return local.toISOString().slice(0, 16);
+}
+
 /** Formata um instante no fuso do evento (pt-PT). */
 export function formatInZone(date: Date, timeZone: string, opts?: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat("pt-PT", {
