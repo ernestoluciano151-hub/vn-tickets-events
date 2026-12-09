@@ -23,6 +23,8 @@ Fluxo de demonstração: `/` → evento "Summit de Negócios Demo" → comprar �
 
 No terminal de check-in, **Modo offline → Preparar este terminal** descarrega a lista do evento para validar sem rede (entradas provisórias, sincronizadas quando a ligação volta). O teste offline deve ser feito com `npm run build` (o modo dev não é representativo).
 
+**Terminal partilhado:** em **PINs de turno** o organizador ou o chefe de portaria gera um PIN de 6 dígitos para cada operador (mostrado uma vez). Depois de preparar o modo offline, **Usar como terminal partilhado** termina a sessão pessoal e abre `/portaria`, onde cada operador abre o seu turno com o PIN (ver ADR-0013).
+
 **Segurança da conta:** em `/conta/seguranca` cada utilizador ativa a verificação em dois passos (app autenticadora + códigos de recuperação) e vê as sessões ativas. **Plataforma:** `admin@demo.test` (seed) é super-admin; no primeiro acesso a `/admin` tem de configurar a 2FA. Em produção, o papel atribui-se só por linha de comando: `npm run admin:super -- grant <email>` (ver ADR-0011).
 
 Ao atualizar um `.env` antigo, `npm run setup:env -- --add-missing` acrescenta as chaves novas (ex.: `MFA_ENCRYPTION_KEY`) sem alterar as existentes.

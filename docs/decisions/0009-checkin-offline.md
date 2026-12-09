@@ -1,6 +1,6 @@
 # ADR-0009 — Check-in offline (terminal PWA com sincronização)
 
-**Estado:** aceite · **Data:** 2026-11-26
+**Estado:** aceite · **Data:** 2026-11-26 · Completado pelo ADR-0013: o terminal pode ser entregue como terminal partilhado e o operador de turno muda com PIN; as leituras passam a ser atribuídas ao operador de turno.
 
 ## Contexto
 Recintos em Angola e Portugal perdem rede com frequência. Hoje, sem ligação, o terminal recusa validar (ADR-0003: o PostgreSQL decide). Precisamos de continuar a deixar entrar pessoas com bilhete válido, sem abrir uma porta à fraude e sem fingir que a decisão offline é definitiva.

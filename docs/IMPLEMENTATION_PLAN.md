@@ -43,7 +43,7 @@ Atualizado: 2026-12-04.
 |---|---|---|
 | Gestão de equipa de portaria (convites, papéis) | done | ADR-0007 — convites de uso único (link/QR), funções, portaria atribuída imposta no servidor, suspensão, remoção, terminar sessões |
 | Emparelhamento de terminais | done | ADR-0009 — credencial por dispositivo (hash), validade até ao fim do evento, revogação em Equipa & Permissões |
-| PIN de turno (troca rápida de operador no mesmo terminal) | todo | Hoje cada terminal offline pertence a um operador |
+| PIN de turno (troca rápida de operador no mesmo terminal) | done | ADR-0013 — terminal partilhado `/portaria` com a credencial do dispositivo; PIN de 6 dígitos por operador e evento, gerado no servidor e mostrado uma vez, guardado como HMAC com chave fora da BD; bloqueio às 5 tentativas, rate limit por terminal, rotação e revogação; leituras atribuídas ao operador de turno. Trocar de operador exige rede |
 | Super-admin da plataforma (área separada) | done | ADR-0011 — `/admin` com 2FA obrigatória e reconfirmação a cada 60 min; organizações (suspender, reativar, prolongar período experimental) com motivo auditado; auditoria; sem acesso a dados pessoais dos tenants; atribuição só por CLI (`npm run admin:super`) |
 | 2FA (TOTP) para organizadores e super-admin | done | ADR-0011 — RFC 6238, segredo cifrado (AES-256-GCM), anti-reutilização, 10 códigos de recuperação, login em dois passos (também nos convites), página `/conta/seguranca` com sessões ativas. Política "2FA obrigatória por organização" e passkeys ficam para depois |
 | Recuperação de password | blocked | Requer fornecedor de email aprovado |

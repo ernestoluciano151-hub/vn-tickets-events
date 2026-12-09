@@ -235,7 +235,11 @@ export default async function TeamPage() {
           </h2>
           <p className="text-sm text-on-surface-variant">
             Terminais preparados para validar sem rede. Revogue de imediato um terminal perdido: deixa de descarregar a
-            lista e de sincronizar.
+            lista e de sincronizar. Os PINs para terminais partilhados geram-se em{" "}
+            <a href="/app/checkin/turnos" className="font-semibold text-brand underline">
+              PINs de turno
+            </a>
+            .
           </p>
         </div>
         {devices.length === 0 ? (
@@ -261,7 +265,12 @@ export default async function TeamPage() {
                   <tr key={d.id} className="border-b border-divider last:border-0 hover:bg-surface/70">
                     <td className="px-5 py-3">
                       <p className="font-medium">{d.name}</p>
-                      <p className="text-xs text-muted">{d.operatorName}</p>
+                      <p className="text-xs text-muted">Preparado por {d.operatorName}</p>
+                      {d.state === "active" && (
+                        <p className="text-xs text-on-surface-variant">
+                          {d.shiftOperatorName ? `Em turno: ${d.shiftOperatorName}` : "Bloqueado — à espera de PIN"}
+                        </p>
+                      )}
                     </td>
                     <td className="px-5 py-3">
                       <p>{d.eventTitle}</p>

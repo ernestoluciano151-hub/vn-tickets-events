@@ -53,6 +53,8 @@ export async function validateTicket(
   ctx: AuthContext,
   raw: unknown,
   keys: QrKeys,
+  /** Terminal partilhado (ADR-0013): a leitura fica associada ao dispositivo. */
+  opts: { deviceId?: string } = {},
 ): Promise<CheckinResponse> {
   const started = performance.now();
   assertCan(ctx, "checkin.perform");
@@ -62,7 +64,7 @@ export async function validateTicket(
     if (previous) return previous;
   }
   try {
-    return await validateOnce(db, ctx, input, keys, started);
+    return await validateOnce(db, ctx, input, keys, started, opts.deviceId ?? null);
   } catch (error) {
     // Pedido repetido em simultâneo com o mesmo scanId: devolve o que ficou registado.
     if (input.scanId && isUniqueViolation(error)) {
@@ -96,6 +98,7 @@ async function validateOnce(
   input: z.output<typeof validateTicketSchema>,
   keys: QrKeys,
   started: number,
+  deviceId: string | null,
 ): Promise<CheckinResponse> {
 
   const event = await db.event.findFirst({
@@ -124,6 +127,7 @@ async function validateOnce(
         ticketId,
         gateId: gate?.id ?? null,
         operatorUserId: ctx.userId,
+        deviceId,
         result,
         latencyMs,
         clientScanId: input.scanId ?? null,
@@ -180,6 +184,7 @@ async function validateOnce(
           ticketId: ticket.id,
           gateId: gate?.id ?? null,
           operatorUserId: ctx.userId,
+          deviceId,
           result: "ACCEPTED",
           latencyMs,
           clientScanId: input.scanId ?? null,
@@ -202,6 +207,7 @@ async function validateOnce(
         ticketId: ticket.id,
         gateId: gate?.id ?? null,
         operatorUserId: ctx.userId,
+        deviceId,
         result,
         latencyMs,
         clientScanId: input.scanId ?? null,

@@ -186,6 +186,10 @@ model User {
   memberships   Membership[]
   sessions      Session[]
   devices       Device[]
+  activeDevices Device[]          @relation("DeviceActiveOperator")
+  shiftPins     ShiftPin[]        @relation("ShiftPinOperator")
+  issuedPins    ShiftPin[]        @relation("ShiftPinIssuer")
+  deviceShifts  DeviceShift[]
   mfa           UserMfa?
   recoveryCodes MfaRecoveryCode[]
   challenges    LoginChallenge[]
@@ -313,6 +317,7 @@ model Event {
   checkins     CheckinLog[]
   coupons      DiscountCoupon[]
   devices      Device[]
+  shiftPins    ShiftPin[]
 
   @@index([organizationId, startsAt])
   @@index([status, startsAt])
@@ -499,18 +504,68 @@ model Device {
   revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
   lastSeenAt     DateTime? @map("last_seen_at") @db.Timestamptz(3)
   lastSyncAt     DateTime? @map("last_sync_at") @db.Timestamptz(3)
+  // Operador de turno (PIN de turno, ADR-0013). null = terminal bloqueado à espera de PIN.
+  activeUserId   String?   @map("active_user_id") @db.Uuid
+  shiftStartedAt DateTime? @map("shift_started_at") @db.Timestamptz(3)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  event        Event        @relation(fields: [eventId], references: [id], onDelete: Restrict)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
-  gate         Gate?        @relation(fields: [gateId], references: [id], onDelete: SetNull)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  activeUser   User?         @relation("DeviceActiveOperator", fields: [activeUserId], references: [id], onDelete: Restrict)
+  gate         Gate?         @relation(fields: [gateId], references: [id], onDelete: SetNull)
   checkins     CheckinLog[]
+  shifts       DeviceShift[]
 
   @@index([organizationId])
   @@index([eventId])
   @@index([userId])
   @@map("devices")
+}
+
+/// PIN de turno (ADR-0013): gerado pelo servidor para um operador e um evento; só o HMAC é guardado.
+model ShiftPin {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  eventId        String    @map("event_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  // HMAC-SHA256 com subchave própria (pepper fora da BD) sobre "<id>:<pin>".
+  pinHash        String    @map("pin_hash")
+  issuedByUserId String    @map("issued_by_user_id") @db.Uuid
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  // Tentativas erradas seguidas; ao chegar ao limite o PIN fica bloqueado (CHECK em SQL).
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz(3)
+  lastUsedAt     DateTime? @map("last_used_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  event    Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  user     User  @relation("ShiftPinOperator", fields: [userId], references: [id], onDelete: Restrict)
+  issuedBy User  @relation("ShiftPinIssuer", fields: [issuedByUserId], references: [id], onDelete: Restrict)
+
+  // Índice único parcial (SQL): no máximo um PIN não revogado por operador e evento.
+  @@index([organizationId, eventId])
+  @@index([userId])
+  @@map("shift_pins")
+}
+
+/// Histórico de turnos num terminal: quem operou e quando (atribuição das leituras).
+model DeviceShift {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  deviceId       String    @map("device_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  // PAIRING (quem preparou o terminal) ou PIN (troca de turno).
+  method         String
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([deviceId, startedAt])
+  @@map("device_shifts")
 }
 
 model CheckinLog {

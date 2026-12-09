@@ -1,9 +1,10 @@
 "use client";
 
 import { clsx } from "clsx";
-import { CloudOff, Loader2, RefreshCw, ShieldOff, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { CloudOff, Loader2, MonitorSmartphone, RefreshCw, ShieldOff, TriangleAlert } from "lucide-react";
+import { useState, useTransition } from "react";
 import { Button, Field, Input } from "@/shared/ui/primitives";
+import { handOverToSharedTerminalAction } from "./actions";
 import type { useOfflineTerminal } from "./use-offline-terminal";
 
 type Offline = ReturnType<typeof useOfflineTerminal>;
@@ -28,6 +29,8 @@ export function OfflinePanel({
   hasGates: boolean;
 }) {
   const [name, setName] = useState("");
+  const [handOverError, setHandOverError] = useState<string | null>(null);
+  const [leaving, startLeaving] = useTransition();
   const { status, device, stats, busy, error } = offline;
   const defaultName = `Terminal ${gateName ?? "portaria"}`.slice(0, 60);
 
@@ -44,6 +47,7 @@ export function OfflinePanel({
             "rounded-full px-2.5 py-1 text-xs font-semibold",
             status === "ready" && "bg-success-bg text-success-ink",
             (status === "rejected" || status === "foreign") && "bg-danger-bg text-danger-ink",
+            (status === "shared" || status === "personal") && "bg-warning-bg text-warning-ink",
             (status === "none" || status === "unsupported") && "bg-surface-container text-on-surface-variant",
           )}
         >
@@ -52,6 +56,8 @@ export function OfflinePanel({
           {status === "unsupported" && "Indisponível"}
           {status === "rejected" && "Recusado"}
           {status === "foreign" && "Outro operador"}
+          {status === "shared" && "Terminal partilhado"}
+          {status === "personal" && "Uso pessoal"}
         </span>
       </div>
 
@@ -121,6 +127,15 @@ export function OfflinePanel({
               Este terminal foi preparado por {device.operatorName}. A validação offline fica desativada para si; sincronize e termine o modo offline.
             </p>
           )}
+          {status === "shared" && (
+            <p className="rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning-ink">
+              Este terminal foi entregue como terminal partilhado. Os operadores entram com o PIN de turno em{" "}
+              <a href="/portaria" className="font-semibold underline">
+                /portaria
+              </a>
+              .
+            </p>
+          )}
           {status === "rejected" && (
             <p className="flex items-start gap-2 rounded-xl bg-danger-bg px-3 py-2 text-sm text-danger-ink">
               <ShieldOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -129,6 +144,34 @@ export function OfflinePanel({
           )}
 
           <div className="flex flex-wrap gap-2">
+            {offline.mode === "session" && status === "ready" && (
+              <Button
+                type="button"
+                variant="accent"
+                disabled={busy !== null || leaving}
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      "Usar como terminal partilhado? A sua sessão termina neste dispositivo e cada operador entra com o seu PIN de turno.",
+                    )
+                  ) {
+                    return;
+                  }
+                  setHandOverError(null);
+                  void offline.handOver().then((message) => {
+                    if (message) setHandOverError(message);
+                    else startLeaving(() => handOverToSharedTerminalAction());
+                  });
+                }}
+              >
+                {busy === "shift" || leaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <MonitorSmartphone className="h-4 w-4" aria-hidden />
+                )}
+                Usar como terminal partilhado
+              </Button>
+            )}
             {status !== "rejected" && (
               <Button type="button" variant="secondary" disabled={busy !== null} onClick={() => void offline.syncNow({ manual: true })}>
                 {busy === "sync" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
@@ -156,6 +199,11 @@ export function OfflinePanel({
         </>
       )}
 
+      {handOverError && (
+        <p className="rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning-ink" role="alert">
+          {handOverError}
+        </p>
+      )}
       {error && (
         <p className="rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning-ink" role="alert">
           {error}
