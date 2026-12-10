@@ -18,19 +18,65 @@ import {
   saveDevice,
   setTicketStatus,
   sha256Hex,
+  shiftOf,
 } from "./offline-store";
 
 /**
  * Estado e operações do modo offline do terminal (ADR-0009):
  * preparar (emparelhar + descarregar lista), atualizar, sincronizar, validar localmente e terminar.
+ *
+ * Dois modos (ADR-0013):
+ *  - "session": /app/checkin, com a sessão pessoal do operador;
+ *  - "shared": /portaria, terminal partilhado sem sessão — quem valida é o operador de turno,
+ *    que entra com o seu PIN. Trocar de operador exige rede; sem rede, o turno continua.
  */
 
-export type OfflineStatus = "loading" | "unsupported" | "none" | "ready" | "foreign" | "rejected";
+export type OfflineStatus =
+  | "loading"
+  | "unsupported"
+  | "none"
+  | "ready"
+  | "foreign"
+  | "rejected"
+  /** session: o terminal foi entregue como terminal partilhado (/portaria). */
+  | "shared"
+  /** shared: o terminal está em uso pessoal; ainda não foi entregue como partilhado. */
+  | "personal";
+
+export type TerminalMode = { kind: "session"; userId: string } | { kind: "shared" };
+
+export interface ShiftOperator {
+  userId: string;
+  name: string;
+  roleLabel: string;
+  locked: boolean;
+}
 
 const BACKGROUND_INTERVAL_MS = 30_000;
-const SW_SCOPE = "/app/checkin";
+export const SESSION_SW_SCOPE = "/app/checkin";
+export const SHARED_SW_SCOPE = "/portaria";
 
 class DeviceRejected extends Error {}
+
+/** Erro de API com a mensagem do servidor e os detalhes (ex.: turno obrigatório). */
+class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly details?: Record<string, string>,
+  ) {
+    super(message);
+  }
+}
+
+async function apiError(response: Response, fallback: string): Promise<ApiError> {
+  try {
+    const json = (await response.json()) as { error?: { message?: string; details?: Record<string, string> } };
+    return new ApiError(json.error?.message ?? fallback, response.status, json.error?.details);
+  } catch {
+    return new ApiError(fallback, response.status);
+  }
+}
 
 async function deviceFetch(meta: DeviceMeta, path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(path, {
@@ -71,11 +117,18 @@ async function download(meta: DeviceMeta, since: string | null): Promise<string>
   return watermark ?? new Date().toISOString();
 }
 
-async function registerServiceWorker(): Promise<void> {
+async function registerServiceWorker(scope: string): Promise<void> {
   if (!("serviceWorker" in navigator)) return;
   try {
-    await navigator.serviceWorker.register("/sw.js", { scope: SW_SCOPE, updateViaCache: "none" });
-    const registration = await navigator.serviceWorker.ready;
+    const registration = await navigator.serviceWorker.register("/sw.js", { scope, updateViaCache: "none" });
+    const worker = registration.active ?? registration.waiting ?? registration.installing;
+    if (worker && worker.state !== "activated") {
+      await new Promise<void>((resolve) => {
+        const done = () => worker.state === "activated" && resolve();
+        worker.addEventListener("statechange", done);
+        window.setTimeout(resolve, 5000);
+      });
+    }
     // Ficheiros já carregados antes de o SW controlar a página.
     const urls = performance
       .getEntriesByType("resource")
@@ -91,7 +144,11 @@ async function unregisterServiceWorker(): Promise<void> {
   try {
     if ("serviceWorker" in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(registrations.filter((r) => new URL(r.scope).pathname.startsWith(SW_SCOPE)).map((r) => r.unregister()));
+      await Promise.all(
+        registrations
+          .filter((r) => [SESSION_SW_SCOPE, SHARED_SW_SCOPE].some((scope) => new URL(r.scope).pathname.startsWith(scope)))
+          .map((r) => r.unregister()),
+      );
     }
     if ("caches" in window) {
       const keys = await caches.keys();
@@ -102,12 +159,17 @@ async function unregisterServiceWorker(): Promise<void> {
   }
 }
 
-export function useOfflineTerminal(currentUserId: string) {
+export function useOfflineTerminal(mode: TerminalMode) {
+  const shared = mode.kind === "shared";
+  const currentUserId = mode.kind === "session" ? mode.userId : null;
   const [status, setStatus] = useState<OfflineStatus>("loading");
   const [device, setDevice] = useState<DeviceMeta | null>(null);
   const [stats, setStats] = useState<LocalStats>({ tickets: 0, pending: 0, conflicts: 0 });
-  const [busy, setBusy] = useState<null | "prepare" | "sync" | "end">(null);
+  const [busy, setBusy] = useState<null | "prepare" | "sync" | "end" | "shift">(null);
   const [error, setError] = useState<string | null>(null);
+  const [operators, setOperators] = useState<ShiftOperator[]>([]);
+  /** Resultado do último pedido do turno ao servidor (null = ainda não perguntou). */
+  const [shiftReachable, setShiftReachable] = useState<boolean | null>(null);
   const deviceRef = useRef<DeviceMeta | null>(null);
   const syncing = useRef(false);
 
@@ -120,11 +182,25 @@ export function useOfflineTerminal(currentUserId: string) {
         setStats({ tickets: 0, pending: 0, conflicts: 0 });
         return;
       }
-      setStatus(meta.rejected ? "rejected" : meta.userId !== currentUserId ? "foreign" : "ready");
+      if (meta.rejected) setStatus("rejected");
+      else if (shared) setStatus(meta.shared ? "ready" : "personal");
+      else if (meta.shared) setStatus("shared");
+      else setStatus(meta.userId !== currentUserId ? "foreign" : "ready");
       setStats(await localStats());
     },
-    [currentUserId],
+    [currentUserId, shared],
   );
+
+  const saveAndApply = useCallback(
+    async (meta: DeviceMeta) => {
+      await saveDevice(meta);
+      await apply(meta);
+    },
+    [apply],
+  );
+
+  /** Quem está a validar neste terminal (sessão pessoal ou operador de turno). */
+  const operatorId = shared ? (device ? (shiftOf(device)?.userId ?? null) : null) : currentUserId;
 
   useEffect(() => {
     if (!isOfflineSupported()) {
@@ -160,7 +236,13 @@ export function useOfflineTerminal(currentUserId: string) {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
-              scans: batch.map((s) => ({ scanId: s.scanId, ticketId: s.ticketId, localResult: s.localResult, scannedAt: s.scannedAt })),
+              scans: batch.map((s) => ({
+                scanId: s.scanId,
+                ticketId: s.ticketId,
+                localResult: s.localResult,
+                scannedAt: s.scannedAt,
+                ...(s.operatorId ? { operatorId: s.operatorId } : {}),
+              })),
             }),
           });
           if (!response.ok) throw new Error(await errorMessage(response, "Falha na sincronização."));
@@ -198,11 +280,38 @@ export function useOfflineTerminal(currentUserId: string) {
     [markRejected],
   );
 
+  // Terminal partilhado: guarda a página /portaria e os seus ficheiros para abrir sem rede.
+  useEffect(() => {
+    if (shared && status === "ready") void registerServiceWorker(SHARED_SW_SCOPE);
+  }, [shared, status]);
+
+  /** Terminal partilhado: turno atual (o servidor manda quando há rede) e operadores com PIN. */
+  const refreshShift = useCallback(async () => {
+    const meta = deviceRef.current;
+    if (!shared || !meta || meta.rejected) return;
+    try {
+      const response = await deviceFetch(meta, "/api/checkin/offline/shift");
+      if (!response.ok) throw await apiError(response, "Falha ao obter o turno.");
+      const json = (await response.json()) as { shift: DeviceMeta["shift"]; operators: ShiftOperator[] };
+      setOperators(json.operators);
+      setShiftReachable(true);
+      const current = deviceRef.current;
+      if (current && JSON.stringify(current.shift ?? null) !== JSON.stringify(json.shift)) {
+        await saveAndApply({ ...current, shift: json.shift });
+      }
+    } catch (e) {
+      if (e instanceof DeviceRejected) await markRejected();
+      // Sem rede ou servidor indisponível: mantém-se o turno guardado.
+      setShiftReachable(false);
+    }
+  }, [shared, markRejected, saveAndApply]);
+
   // Sincronização em segundo plano enquanto há rede.
   useEffect(() => {
     if (status !== "ready") return;
     const tick = () => {
-      if (navigator.onLine) void syncNow();
+      if (!navigator.onLine) return;
+      void syncNow().then(() => refreshShift());
     };
     tick();
     const timer = window.setInterval(tick, BACKGROUND_INTERVAL_MS);
@@ -211,7 +320,137 @@ export function useOfflineTerminal(currentUserId: string) {
       window.clearInterval(timer);
       window.removeEventListener("online", tick);
     };
-  }, [status, syncNow]);
+  }, [status, syncNow, refreshShift]);
+
+  /** Abre o turno com o PIN. Devolve a mensagem de erro, ou null se abriu. */
+  const startShift = useCallback(
+    async (userId: string, pin: string): Promise<string | null> => {
+      const meta = deviceRef.current;
+      if (!meta) return "Terminal não preparado.";
+      setBusy("shift");
+      try {
+        const response = await deviceFetch(meta, "/api/checkin/offline/shift", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ userId, pin }),
+        });
+        if (!response.ok) {
+          const err = await apiError(response, "Não foi possível abrir o turno.");
+          void refreshShift(); // atualiza o estado "bloqueado" na lista
+          return err.message;
+        }
+        const { shift } = (await response.json()) as { shift: NonNullable<DeviceMeta["shift"]> };
+        const current = deviceRef.current ?? meta;
+        await saveAndApply({ ...current, shift });
+        return null;
+      } catch (e) {
+        if (e instanceof DeviceRejected) {
+          await markRejected();
+          return "O servidor deixou de aceitar este terminal.";
+        }
+        return "Sem ligação: a troca de operador exige rede. O turno anterior mantém-se.";
+      } finally {
+        setBusy(null);
+      }
+    },
+    [markRejected, refreshShift, saveAndApply],
+  );
+
+  /** Termina o turno (o terminal fica bloqueado à espera de PIN). Exige rede. */
+  const endShift = useCallback(async (): Promise<string | null> => {
+    const meta = deviceRef.current;
+    if (!meta) return null;
+    setBusy("shift");
+    try {
+      await syncNow();
+      const response = await deviceFetch(meta, "/api/checkin/offline/shift", { method: "DELETE" });
+      if (!response.ok) return (await apiError(response, "Não foi possível terminar o turno.")).message;
+      await saveAndApply({ ...(deviceRef.current ?? meta), shift: null });
+      void refreshShift();
+      return null;
+    } catch (e) {
+      if (e instanceof DeviceRejected) {
+        await markRejected();
+        return null;
+      }
+      return "Sem ligação: o turno só pode ser terminado com rede.";
+    } finally {
+      setBusy(null);
+    }
+  }, [markRejected, refreshShift, saveAndApply, syncNow]);
+
+  /**
+   * Sessão pessoal → terminal partilhado: sincroniza, fecha o turno de quem preparou e marca o
+   * terminal como partilhado. Quem chama termina depois a sessão e abre /portaria.
+   */
+  const handOver = useCallback(async (): Promise<string | null> => {
+    const meta = deviceRef.current;
+    if (!meta || shared) return "Terminal não preparado.";
+    setBusy("shift");
+    setError(null);
+    try {
+      await syncNow();
+      const response = await deviceFetch(meta, "/api/checkin/offline/shift", { method: "DELETE" });
+      if (!response.ok) return (await apiError(response, "Não foi possível entregar o terminal.")).message;
+      await saveDevice({ ...(deviceRef.current ?? meta), shift: null, shared: true });
+      await registerServiceWorker(SHARED_SW_SCOPE);
+      return null;
+    } catch (e) {
+      if (e instanceof DeviceRejected) {
+        await markRejected();
+        return "O servidor deixou de aceitar este terminal.";
+      }
+      return "Sem ligação: a entrega do terminal exige rede.";
+    } finally {
+      setBusy(null);
+    }
+  }, [markRejected, shared, syncNow]);
+
+  /**
+   * Validação online. Na sessão pessoal usa a sessão; no terminal partilhado usa a credencial
+   * do dispositivo e o turno aberto (evento e portaria impostos pelo servidor).
+   */
+  const validateOnline = useCallback(
+    async (input: { value: string; scanId: string; eventId: string; gateId: string; signal: AbortSignal }): Promise<Response> => {
+      const meta = deviceRef.current;
+      if (!shared) {
+        return fetch("/api/checkin/validate", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ eventId: input.eventId, gateId: input.gateId || undefined, input: input.value, scanId: input.scanId }),
+          cache: "no-store",
+          signal: input.signal,
+        });
+      }
+      if (!meta) throw new Error("Terminal não preparado.");
+      let response: Response;
+      try {
+        response = await deviceFetch(meta, "/api/checkin/offline/validate", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ input: input.value, scanId: input.scanId }),
+          signal: input.signal,
+        });
+      } catch (e) {
+        if (e instanceof DeviceRejected) {
+          await markRejected();
+          return new Response(JSON.stringify({ error: { message: "O servidor deixou de aceitar este terminal." } }), { status: 401 });
+        }
+        throw e;
+      }
+      if (response.status === 403) {
+        // Turno fechado no servidor (PIN revogado, operador suspenso): bloqueia o terminal.
+        const copy = response.clone();
+        const err = await apiError(copy, "");
+        if (err.details?.shift === "required") {
+          await saveAndApply({ ...(deviceRef.current ?? meta), shift: null });
+          void refreshShift();
+        }
+      }
+      return response;
+    },
+    [markRejected, refreshShift, saveAndApply, shared],
+  );
 
   const prepare = useCallback(
     async (input: { eventId: string; gateId: string | null; name: string }) => {
@@ -240,6 +479,7 @@ export function useOfflineTerminal(currentUserId: string) {
           gateName: d.gateName,
           userId: d.userId,
           operatorName: d.operatorName,
+          shift: { userId: d.userId, name: d.operatorName, startedAt: new Date().toISOString() },
           expiresAt: d.expiresAt,
           watermark: null,
           lastRefreshAt: null,
@@ -250,7 +490,7 @@ export function useOfflineTerminal(currentUserId: string) {
         const watermark = await download(meta, null);
         const ready = { ...meta, watermark, lastRefreshAt: new Date().toISOString() };
         await saveDevice(ready);
-        await registerServiceWorker();
+        await registerServiceWorker(SESSION_SW_SCOPE);
         await apply(ready);
       } catch (e) {
         setError(e instanceof TypeError ? "Sem ligação ao servidor." : (e as Error).message);
@@ -304,7 +544,8 @@ export function useOfflineTerminal(currentUserId: string) {
   /** Validação local. Devolve null se o terminal não estiver pronto para este evento. */
   const validateLocal = useCallback(async (raw: string, scanId: string): Promise<LocalDecision | null> => {
     const meta = deviceRef.current;
-    if (!meta || meta.rejected || meta.userId !== currentUserId) return null;
+    if (!meta || meta.rejected || !operatorId) return null;
+    if (shared ? !meta.shared : meta.shared || meta.userId !== currentUserId) return null;
     const parsed = parseScanInput(raw);
     const hash = parsed.kind === "unknown" ? null : await sha256Hex(parsed.value);
     const decision = await decideAndRecord({
@@ -313,10 +554,11 @@ export function useOfflineTerminal(currentUserId: string) {
       hash,
       qrEventId: parsed.kind === "qr" ? parsed.eventId : null,
       eventId: meta.eventId,
+      operatorId,
     });
     setStats(await localStats());
     return decision;
-  }, [currentUserId]);
+  }, [currentUserId, operatorId, shared]);
 
   /** Reflete localmente uma entrada confirmada online (reduz duplicados se a rede cair). */
   const noteOnlineCheckin = useCallback(async (publicCode: string) => {
@@ -325,5 +567,25 @@ export function useOfflineTerminal(currentUserId: string) {
     if (ticket) await setTicketStatus(ticket.id, "CHECKED_IN");
   }, []);
 
-  return { status, device, stats, busy, error, prepare, syncNow, end, validateLocal, noteOnlineCheckin };
+  return {
+    mode: mode.kind,
+    status,
+    device,
+    stats,
+    busy,
+    error,
+    operators,
+    shiftReachable,
+    operatorId,
+    prepare,
+    syncNow,
+    end,
+    validateLocal,
+    validateOnline,
+    noteOnlineCheckin,
+    refreshShift,
+    startShift,
+    endShift,
+    handOver,
+  };
 }

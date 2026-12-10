@@ -1,14 +1,16 @@
 /*
- * Service worker do terminal de check-in offline (ADR-0009).
- * Registado apenas quando um terminal prepara o modo offline, com âmbito /app/checkin.
- *  - Navegações em /app/checkin: rede primeiro (timeout curto), cópia em cache como recurso.
+ * Service worker do terminal de check-in offline (ADR-0009, ADR-0013).
+ * Registado apenas quando um terminal prepara o modo offline, com âmbito /app/checkin
+ * (sessão pessoal) ou /portaria (terminal partilhado). Cada registo guarda a sua página.
+ *  - Navegações na página do âmbito: rede primeiro (timeout curto), cópia em cache como recurso.
  *  - /_next/static/*: cache primeiro (ficheiros imutáveis com hash no nome).
  *  - Nunca guarda respostas de /api nem de outras origens.
  */
 const VERSION = "vn-portaria-v1";
 const PAGE_CACHE = `${VERSION}-pages`;
 const STATIC_CACHE = `${VERSION}-static`;
-const PAGE_KEY = "/app/checkin";
+// "/app/checkin" ou "/portaria", conforme o âmbito com que foi registado.
+const PAGE_KEY = new URL(self.registration.scope).pathname.replace(/\/$/, "") || "/app/checkin";
 const NAV_TIMEOUT_MS = 4000;
 
 self.addEventListener("install", () => {

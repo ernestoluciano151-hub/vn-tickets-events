@@ -16,6 +16,8 @@ import {
   OFFLINE_VALIDITY_AFTER_END_MS,
   type OfflineTicket,
 } from "../domain/offline";
+import { attributeScan } from "../domain/shift-pin";
+import { openShift } from "./shift-pins";
 
 /**
  * Check-in offline (ADR-0009): emparelhamento de terminais, lista offline e sincronização.
@@ -80,6 +82,8 @@ export async function registerOfflineDevice(db: PrismaClient, ctx: AuthContext, 
         expiresAt,
       },
     });
+    // Quem prepara o terminal fica como primeiro operador de turno (ADR-0013).
+    await openShift(tx, { deviceId: created.id, organizationId: ctx.organizationId }, ctx.userId, "PAIRING", created.createdAt);
     await recordAudit(tx, {
       organizationId: ctx.organizationId,
       actorUserId: ctx.userId,
@@ -112,7 +116,10 @@ export interface DeviceContext {
   organizationId: string;
   eventId: string;
   gateId: string | null;
+  /** Quem preparou o terminal (responsável pelo dispositivo). */
   userId: string;
+  /** Operador de turno atual (ADR-0013); null = terminal bloqueado à espera de PIN. */
+  activeUserId: string | null;
   createdAt: Date;
   expiresAt: Date;
 }
@@ -163,6 +170,7 @@ export async function authenticateDevice(
     eventId: device.eventId,
     gateId: device.gateId,
     userId: device.userId,
+    activeUserId: device.activeUserId,
     createdAt: device.createdAt,
     expiresAt: device.expiresAt,
   };
@@ -220,6 +228,8 @@ export const syncSchema = z.object({
         ticketId: z.uuid().nullable(),
         localResult: z.enum(LOCAL_RESULTS),
         scannedAt: z.iso.datetime(),
+        /** Operador de turno no terminal quando leu (ADR-0013). */
+        operatorId: z.uuid().optional(),
       }),
     )
     .min(1)
@@ -245,11 +255,16 @@ export async function syncOfflineScans(
   const { scans } = parseOrThrow(syncSchema, raw);
   const results: SyncedScan[] = [];
   const now = new Date();
+  const shifts = await db.deviceShift.findMany({
+    where: { deviceId: dev.deviceId },
+    select: { userId: true, startedAt: true, endedAt: true },
+  });
 
   for (const scan of scans) {
     const scannedAt = clampScannedAt(new Date(scan.scannedAt), dev.createdAt, now);
+    const operatorUserId = attributeScan(shifts, scan.operatorId, scannedAt, dev.userId);
     try {
-      results.push(await recordOfflineScan(db, dev, { ...scan, scannedAt }));
+      results.push(await recordOfflineScan(db, dev, { ...scan, scannedAt, operatorUserId }));
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       // Concorrência com outro envio do mesmo scanId: devolve o que ficou registado.
@@ -265,7 +280,7 @@ export async function syncOfflineScans(
     await tx.device.update({ where: { id: dev.deviceId }, data: { lastSyncAt: now } });
     await recordAudit(tx, {
       organizationId: dev.organizationId,
-      actorUserId: dev.userId,
+      actorUserId: dev.activeUserId ?? dev.userId,
       action: "device.synced",
       entityType: "device",
       entityId: dev.deviceId,
@@ -286,7 +301,13 @@ async function findReplay(db: PrismaClient, organizationId: string, scanId: stri
 async function recordOfflineScan(
   db: PrismaClient,
   dev: DeviceContext,
-  scan: { scanId: string; ticketId: string | null; localResult: (typeof LOCAL_RESULTS)[number]; scannedAt: Date },
+  scan: {
+    scanId: string;
+    ticketId: string | null;
+    localResult: (typeof LOCAL_RESULTS)[number];
+    scannedAt: Date;
+    operatorUserId: string;
+  },
 ): Promise<SyncedScan> {
   const replay = await findReplay(db, dev.organizationId, scan.scanId);
   if (replay) {
@@ -305,7 +326,7 @@ async function recordOfflineScan(
     organizationId: dev.organizationId,
     eventId: dev.eventId,
     gateId: dev.gateId,
-    operatorUserId: dev.userId,
+    operatorUserId: scan.operatorUserId,
     deviceId: dev.deviceId,
     source: "OFFLINE_PROVISIONAL" as const,
     clientScanId: scan.scanId,
@@ -357,9 +378,10 @@ async function recordOfflineScan(
 export async function selfRevokeDevice(db: PrismaClient, dev: DeviceContext): Promise<void> {
   await db.$transaction(async (tx) => {
     await tx.device.updateMany({ where: { id: dev.deviceId, revokedAt: null }, data: { revokedAt: new Date() } });
+    await tx.deviceShift.updateMany({ where: { deviceId: dev.deviceId, endedAt: null }, data: { endedAt: new Date() } });
     await recordAudit(tx, {
       organizationId: dev.organizationId,
-      actorUserId: dev.userId,
+      actorUserId: dev.activeUserId ?? dev.userId,
       action: "device.revoked",
       entityType: "device",
       entityId: dev.deviceId,
@@ -379,7 +401,9 @@ export async function revokeDevice(db: PrismaClient, ctx: AuthContext, deviceId:
       throw new AppError("FORBIDDEN", "Só pode revogar terminais da sua portaria.");
     }
     if (device.revokedAt) return;
-    await tx.device.update({ where: { id: device.id }, data: { revokedAt: new Date() } });
+    const now = new Date();
+    await tx.device.update({ where: { id: device.id }, data: { revokedAt: now } });
+    await tx.deviceShift.updateMany({ where: { deviceId: device.id, endedAt: null }, data: { endedAt: now } });
     await recordAudit(tx, {
       organizationId: ctx.organizationId,
       actorUserId: ctx.userId,
@@ -397,6 +421,8 @@ export interface DeviceRow {
   eventTitle: string;
   gateName: string | null;
   operatorName: string;
+  /** Operador de turno atual (ADR-0013); null = bloqueado à espera de PIN. */
+  shiftOperatorName: string | null;
   createdAt: Date;
   expiresAt: Date;
   lastSeenAt: Date | null;
@@ -417,6 +443,7 @@ export async function listOfflineDevices(db: PrismaClient, ctx: AuthContext): Pr
       event: { select: { title: true } },
       gate: { select: { name: true } },
       user: { select: { name: true } },
+      activeUser: { select: { name: true } },
     },
   });
   const ids = devices.map((d) => d.id);
@@ -437,6 +464,7 @@ export async function listOfflineDevices(db: PrismaClient, ctx: AuthContext): Pr
     eventTitle: d.event.title,
     gateName: d.gate?.name ?? null,
     operatorName: d.user.name,
+    shiftOperatorName: d.revokedAt ? null : (d.activeUser?.name ?? null),
     createdAt: d.createdAt,
     expiresAt: d.expiresAt,
     lastSeenAt: d.lastSeenAt,

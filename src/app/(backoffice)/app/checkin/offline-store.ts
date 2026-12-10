@@ -25,9 +25,17 @@ export interface DeviceMeta {
   eventTitle: string;
   gateId: string | null;
   gateName: string | null;
+  /** Quem preparou o terminal. */
   userId: string;
   operatorName: string;
+  /**
+   * Operador de turno (ADR-0013). Sem rede, mantém-se quem estava; trocar exige servidor.
+   * undefined em terminais preparados antes do PIN de turno = quem preparou.
+   */
+  shift?: { userId: string; name: string; startedAt: string } | null;
   expiresAt: string;
+  /** Entregue como terminal partilhado (/portaria): só valida com operador de turno. */
+  shared?: boolean;
   /** Marca d'água da última atualização completa (incremental a partir daqui). */
   watermark: string | null;
   lastRefreshAt: string | null;
@@ -37,6 +45,8 @@ export interface DeviceMeta {
 }
 
 export interface ScanRecord extends OfflineScan {
+  /** Operador de turno quando leu (ADR-0013). */
+  operatorId?: string;
   /** 1 = por sincronizar; 0 = confirmado pelo servidor. */
   pending: 0 | 1;
   holderName: string | null;
@@ -99,6 +109,12 @@ export async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Operador de turno guardado no terminal (terminais antigos: quem preparou). */
+export function shiftOf(meta: DeviceMeta): { userId: string; name: string; startedAt: string } | null {
+  if (meta.shift === undefined) return { userId: meta.userId, name: meta.operatorName, startedAt: meta.lastRefreshAt ?? meta.expiresAt };
+  return meta.shift;
+}
+
 export async function getDevice(): Promise<DeviceMeta | null> {
   const db = await open();
   return ((await promisify(db.transaction("meta").objectStore("meta").get("device"))) as DeviceMeta | undefined) ?? null;
@@ -144,6 +160,7 @@ export async function decideAndRecord(input: {
   hash: string | null;
   qrEventId: string | null;
   eventId: string;
+  operatorId: string;
 }): Promise<LocalDecision> {
   const db = await open();
   const tx = db.transaction(["tickets", "scans"], "readwrite");
@@ -158,6 +175,7 @@ export async function decideAndRecord(input: {
         ticketId: ticket?.id ?? null,
         localResult: result,
         scannedAt: new Date().toISOString(),
+        operatorId: input.operatorId,
         pending: 1,
         holderName: ticket?.n ?? null,
         batchName: ticket?.b ?? null,

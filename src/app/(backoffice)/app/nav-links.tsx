@@ -1,21 +1,24 @@
 "use client";
 
 import { clsx } from "clsx";
-import { CalendarDays, LayoutGrid, ScanLine, ShieldCheck } from "lucide-react";
+import { CalendarDays, KeyRound, LayoutGrid, ScanLine, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export interface NavItem {
   href: string;
   label: string;
-  icon: "grid" | "calendar" | "scan" | "team";
+  icon: "grid" | "calendar" | "scan" | "team" | "key";
 }
 
-const ICONS = { grid: LayoutGrid, calendar: CalendarDays, scan: ScanLine, team: ShieldCheck };
+const ICONS = { grid: LayoutGrid, calendar: CalendarDays, scan: ScanLine, team: ShieldCheck, key: KeyRound };
 
 export function NavLinks({ items, horizontal = false }: { items: NavItem[]; horizontal?: boolean }) {
   const pathname = usePathname();
-  const isActive = (href: string) => (href === "/app" ? pathname === "/app" : pathname.startsWith(href));
+  const matches = (href: string) => pathname === href || (href !== "/app" && pathname.startsWith(`${href}/`));
+  // Só o item mais específico fica ativo (ex.: /app/checkin/turnos não ativa /app/checkin).
+  const activeHref = items.filter((i) => matches(i.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const isActive = (href: string) => href === activeHref;
   return (
     <nav aria-label="Backoffice">
       <ul className={clsx(horizontal ? "flex gap-1 overflow-x-auto" : "space-y-0.5")}>

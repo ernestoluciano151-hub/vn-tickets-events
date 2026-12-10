@@ -8,7 +8,9 @@ import { Button, Field, Input, Select } from "@/shared/ui/primitives";
 import { OfflinePanel } from "./offline-panel";
 import { useOfflineTerminal } from "./use-offline-terminal";
 
-interface EventOption {
+export type OfflineTerminal = ReturnType<typeof useOfflineTerminal>;
+
+export interface EventOption {
   id: string;
   title: string;
   gates: { id: string; name: string }[];
@@ -72,16 +74,22 @@ function beep(ok: boolean) {
   if ("vibrate" in navigator) navigator.vibrate(ok ? 60 : [120, 60, 120]);
 }
 
-export function CheckinTerminal({
+/** Terminal com a sessão pessoal do operador (/app/checkin). */
+export function CheckinTerminal({ events, initialEventId, userId }: { events: EventOption[]; initialEventId: string; userId: string }) {
+  const offline = useOfflineTerminal({ kind: "session", userId });
+  return <TerminalView events={events} initialEventId={initialEventId} offline={offline} />;
+}
+
+/** Leitura (câmara/manual), resultado e histórico. Partilhado por /app/checkin e /portaria. */
+export function TerminalView({
   events,
   initialEventId,
-  userId,
+  offline,
 }: {
   events: EventOption[];
   initialEventId: string;
-  userId: string;
+  offline: OfflineTerminal;
 }) {
-  const offline = useOfflineTerminal(userId);
   const [selectedEventId, setEventId] = useState(initialEventId);
   const selectedEvent = events.find((e) => e.id === selectedEventId) ?? events[0];
   const [selectedGateId, setGateId] = useState<string>(selectedEvent.gates[0]?.id ?? "");
@@ -113,7 +121,7 @@ export function CheckinTerminal({
     };
   }, []);
 
-  const { validateLocal, noteOnlineCheckin } = offline;
+  const { validateLocal, validateOnline, noteOnlineCheckin } = offline;
   const offlineReady = offline.status === "ready";
 
   const show = useCallback((entry: HistoryEntry) => {
@@ -159,13 +167,7 @@ export function CheckinTerminal({
           await decideLocally(value, scanId, started, "sem rede");
           return;
         }
-        const res = await fetch("/api/checkin/validate", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ eventId, gateId: gateId || undefined, input: value, scanId }),
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        const res = await validateOnline({ value, scanId, eventId, gateId, signal: controller.signal });
         const json = (await res.json()) as ScanResponse | { error: { message: string } };
         if (!res.ok || "error" in json) {
           const message = "error" in json ? json.error.message : "Falha na validação.";
@@ -191,7 +193,7 @@ export function CheckinTerminal({
         inputRef.current?.focus();
       }
     },
-    [eventId, gateId, offlineReady, decideLocally, noteOnlineCheckin, show],
+    [eventId, gateId, offlineReady, decideLocally, noteOnlineCheckin, show, validateOnline],
   );
 
   const stopCamera = useCallback(() => {
