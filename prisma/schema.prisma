@@ -123,6 +123,11 @@ enum RefundStatus {
   REJECTED
 }
 
+enum RefundSource {
+  BUYER // pedido pelo comprador na página do pedido; aguarda decisão da equipa
+  STAFF // criado pela equipa (finance.refund); aprovado no momento
+}
+
 enum LedgerEntryType {
   ORDER_PAYMENT
   REFUND
@@ -183,16 +188,18 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships   Membership[]
-  sessions      Session[]
-  devices       Device[]
-  activeDevices Device[]          @relation("DeviceActiveOperator")
-  shiftPins     ShiftPin[]        @relation("ShiftPinOperator")
-  issuedPins    ShiftPin[]        @relation("ShiftPinIssuer")
-  deviceShifts  DeviceShift[]
-  mfa           UserMfa?
-  recoveryCodes MfaRecoveryCode[]
-  challenges    LoginChallenge[]
+  memberships      Membership[]
+  sessions         Session[]
+  devices          Device[]
+  activeDevices    Device[]          @relation("DeviceActiveOperator")
+  shiftPins        ShiftPin[]        @relation("ShiftPinOperator")
+  issuedPins       ShiftPin[]        @relation("ShiftPinIssuer")
+  deviceShifts     DeviceShift[]
+  mfa              UserMfa?
+  recoveryCodes    MfaRecoveryCode[]
+  challenges       LoginChallenge[]
+  refundsRequested Refund[]          @relation("RefundRequester")
+  refundsDecided   Refund[]          @relation("RefundDecider")
 
   @@map("users")
 }
@@ -313,6 +320,7 @@ model Event {
   batches      TicketBatch[]
   orders       Order[]
   tickets      Ticket[]
+  refunds      Refund[]
   gates        Gate[]
   checkins     CheckinLog[]
   coupons      DiscountCoupon[]
@@ -454,11 +462,12 @@ model Ticket {
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  event     Event        @relation(fields: [eventId], references: [id], onDelete: Restrict)
-  batch     TicketBatch  @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  orderItem OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  event     Event          @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  batch     TicketBatch    @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  order     Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
   checkins  CheckinLog[]
+  refunds   RefundTicket[]
 
   @@unique([orderItemId, sequence])
   @@index([eventId, status])
@@ -602,26 +611,59 @@ model CheckinLog {
 // Finanças (fase 5 — esquema preparado, casos de uso parcialmente implementados)
 // ---------------------------------------------------------------------------
 
+/// Reembolso de um pagamento (ADR-0014). Cobre bilhetes concretos (`refund_tickets`) ou, num pedido
+/// em revisão sem bilhetes emitidos, o pagamento inteiro. Os bilhetes ficam REFUNDED quando o
+/// reembolso é aprovado; o ledger só regista o estorno quando o provider o confirma.
 model Refund {
   id                String       @id @default(uuid()) @db.Uuid
   organizationId    String       @map("organization_id") @db.Uuid
+  eventId           String       @map("event_id") @db.Uuid
   orderId           String       @map("order_id") @db.Uuid
   paymentId         String       @map("payment_id") @db.Uuid
   amountMinor       BigInt       @map("amount_minor")
   currency          Currency
   reason            String
+  source            RefundSource
   status            RefundStatus @default(REQUESTED)
   providerReference String?      @map("provider_reference")
   idempotencyKey    String       @unique @map("idempotency_key")
-  requestedByUserId String       @map("requested_by_user_id") @db.Uuid
+  // Nulo quando o pedido vem do comprador (sem conta).
+  requestedByUserId String?      @map("requested_by_user_id") @db.Uuid
+  decidedByUserId   String?      @map("decided_by_user_id") @db.Uuid
+  decidedAt         DateTime?    @map("decided_at") @db.Timestamptz(3)
+  rejectionReason   String?      @map("rejection_reason")
+  failureReason     String?      @map("failure_reason")
+  attempts          Int          @default(0)
+  completedAt       DateTime?    @map("completed_at") @db.Timestamptz(3)
   createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  order   Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  order       Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment     Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  event       Event          @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  requestedBy User?          @relation("RefundRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  decidedBy   User?          @relation("RefundDecider", fields: [decidedByUserId], references: [id], onDelete: Restrict)
+  tickets     RefundTicket[]
 
   @@index([organizationId, createdAt])
+  @@index([organizationId, status, createdAt])
+  @@index([orderId])
+  @@index([eventId, status])
   @@map("refunds")
+}
+
+/// Bilhetes abrangidos por um reembolso, com o valor líquido de cada um (preço menos a parte do desconto).
+model RefundTicket {
+  refundId    String @map("refund_id") @db.Uuid
+  ticketId    String @map("ticket_id") @db.Uuid
+  amountMinor BigInt @map("amount_minor")
+
+  refund Refund @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@id([refundId, ticketId])
+  @@index([ticketId])
+  @@map("refund_tickets")
 }
 
 /// Ledger append-only: nunca atualizar nem apagar linhas (trigger SQL impede-o).
