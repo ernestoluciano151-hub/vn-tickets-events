@@ -2,15 +2,22 @@ import { CalendarDays, Clock, MapPin, ShieldAlert } from "lucide-react";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
+import { randomUUID } from "node:crypto";
+import { getBuyerRefundState } from "@/modules/payments/application/refunds";
+import { buyerMayRequestRefund } from "@/modules/payments/domain/refunds";
 import { verifyOrderAccessToken } from "@/modules/ticketing/application/order-access";
 import { signQrToken } from "@/modules/ticketing/domain/qr-token";
 import { getQrKeys } from "@/modules/ticketing/infrastructure/keys";
 import { formatDateRange, formatInZone } from "@/shared/domain/time";
 import { db } from "@/shared/infrastructure/db";
 import { getEnv } from "@/shared/infrastructure/env";
-import { fmtMoney, ORDER_STATUS, TICKET_STATUS } from "@/shared/ui/format";
+import { fmtMoney, ORDER_STATUS, REFUND_STATUS, TICKET_STATUS } from "@/shared/ui/format";
 import { Alert, ButtonLink, EmptyState, StatusPill } from "@/shared/ui/primitives";
 import { RefreshWhilePending } from "./refresh";
+import { BuyerRefundForm } from "./refund-form";
+
+/** Pedidos com bilhetes emitidos (incluindo os reembolsados, para mostrar o estado de cada bilhete). */
+const ISSUED_STATUSES = ["PAID", "PARTIALLY_REFUNDED", "REFUNDED"];
 
 export const metadata = { title: "O seu pedido", robots: { index: false } };
 
@@ -37,7 +44,13 @@ export default async function OrderPage({ params, searchParams }: Props) {
   if (!order || !verifyOrderAccessToken(env.ORDER_ACCESS_SECRET, order.id, token)) notFound();
 
   const status = ORDER_STATUS[order.status];
-  const keys = order.status === "PAID" ? getQrKeys() : null;
+  const issued = ISSUED_STATUSES.includes(order.status);
+  const keys = issued ? getQrKeys() : null;
+  const refunds = issued || order.status === "PAYMENT_REVIEW" ? await getBuyerRefundState(db, order.id) : null;
+  const policy = buyerMayRequestRefund(order.event, order.status, new Date());
+  const requestable = refunds?.tickets.filter((t) => t.refundable) ?? [];
+  const canRequest = !!refunds && policy.allowed && !refunds.openRequest && !!refunds.payment && requestable.length > 0;
+  const codeOf = new Map(order.tickets.map((t) => [t.id, t.publicCode]));
   const tickets = await Promise.all(
     order.tickets.map(async (t) => {
       const qr =
@@ -120,7 +133,15 @@ export default async function OrderPage({ params, searchParams }: Props) {
         </Alert>
       )}
 
-      {order.status === "PAID" && (
+      {order.status === "REFUNDED" && (
+        <div className="mb-4">
+          <Alert tone="neutral" title="Este pedido foi reembolsado.">
+            Os bilhetes deixaram de dar entrada. O valor é devolvido pelo mesmo meio de pagamento.
+          </Alert>
+        </div>
+      )}
+
+      {issued && (
         <>
           <div className="mb-4 flex items-start gap-2 rounded-xl border border-divider bg-surface-lowest p-4 text-sm text-on-surface-variant">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden />
@@ -173,6 +194,63 @@ export default async function OrderPage({ params, searchParams }: Props) {
             })}
           </ul>
         </>
+      )}
+
+      {refunds && (refunds.order.refunds.length > 0 || canRequest) && (
+        <section className="glass mt-6 p-5 sm:p-6" aria-labelledby="refunds-title">
+          <h2 id="refunds-title" className="text-lg font-semibold">
+            Reembolsos
+          </h2>
+          {refunds.order.refunds.length > 0 && (
+            <ul className="mt-4 space-y-3">
+              {refunds.order.refunds.map((r) => {
+                const rs = REFUND_STATUS[r.status];
+                return (
+                  <li key={r.id} className="rounded-xl border border-divider bg-surface-lowest p-4 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-2">
+                        <StatusPill tone={rs.tone}>{r.status === "REQUESTED" ? "Em análise" : rs.label}</StatusPill>
+                        <span className="text-xs text-muted">{formatInZone(r.createdAt, order.event.timezone)}</span>
+                      </span>
+                      <span className="tabular font-semibold">{fmtMoney(r.amountMinor, order.currency)}</span>
+                    </div>
+                    <p className="mt-1 font-mono text-xs text-muted">
+                      {r.tickets.length > 0 ? r.tickets.map((t) => codeOf.get(t.ticketId)).join(", ") : "Pagamento inteiro"}
+                    </p>
+                    {r.status === "REJECTED" && r.rejectionReason && (
+                      <p className="mt-1 text-xs">Motivo da recusa: {r.rejectionReason}</p>
+                    )}
+                    {(r.status === "PROCESSING" || r.status === "FAILED") && (
+                      <p className="mt-1 text-xs text-muted">Aprovado. A devolução está a ser processada.</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {canRequest && (
+            <details className="mt-4">
+              <summary className="cursor-pointer text-sm font-semibold text-brand">Pedir reembolso</summary>
+              <div className="mt-4">
+                <BuyerRefundForm
+                  code={order.publicCode}
+                  accessToken={k ?? null}
+                  currency={order.currency}
+                  idempotencyKey={randomUUID()}
+                  tickets={requestable.map((t) => ({
+                    id: t.id,
+                    publicCode: t.publicCode,
+                    batchName: t.batchName,
+                    netMinor: t.netMinor.toString(),
+                  }))}
+                />
+              </div>
+            </details>
+          )}
+          {!canRequest && !policy.allowed && issued && order.status !== "REFUNDED" && (
+            <p className="mt-3 text-xs text-muted">{policy.reason}</p>
+          )}
+        </section>
       )}
     </div>
   );

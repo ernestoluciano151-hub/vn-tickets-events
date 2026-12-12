@@ -25,6 +25,8 @@ No terminal de check-in, **Modo offline → Preparar este terminal** descarrega 
 
 **Terminal partilhado:** em **PINs de turno** o organizador ou o chefe de portaria gera um PIN de 6 dígitos para cada operador (mostrado uma vez). Depois de preparar o modo offline, **Usar como terminal partilhado** termina a sessão pessoal e abre `/portaria`, onde cada operador abre o seu turno com o PIN (ver ADR-0013).
 
+**Reembolsos:** na página do pedido, o comprador pode pedir o reembolso de bilhetes até ao início do evento. Em **Reembolsos**, o organizador ou o responsável financeiro aprova ou recusa esses pedidos, ou procura um pedido e reembolsa bilhetes diretamente. Os bilhetes reembolsados deixam de dar entrada no momento e o estorno fica no ledger. Em modo simulado nenhum dinheiro é movido (ver ADR-0014).
+
 **Segurança da conta:** em `/conta/seguranca` cada utilizador ativa a verificação em dois passos (app autenticadora + códigos de recuperação) e vê as sessões ativas. **Plataforma:** `admin@demo.test` (seed) é super-admin; no primeiro acesso a `/admin` tem de configurar a 2FA. Em produção, o papel atribui-se só por linha de comando: `npm run admin:super -- grant <email>` (ver ADR-0011).
 
 Ao atualizar um `.env` antigo, `npm run setup:env -- --add-missing` acrescenta as chaves novas (ex.: `MFA_ENCRYPTION_KEY`) sem alterar as existentes.

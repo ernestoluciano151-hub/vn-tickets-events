@@ -295,12 +295,17 @@ export async function listCouponsForEvent(db: PrismaClient, ctx: AuthContext, ev
   if (coupons.length === 0) return [];
   const stats = await db.order.groupBy({
     by: ["couponId", "status"],
-    where: { eventId: event.id, couponId: { in: coupons.map((c) => c.id) }, status: { in: ["PAID", "PENDING_PAYMENT"] } },
+    where: { eventId: event.id, couponId: { in: coupons.map((c) => c.id) }, status: { in: ["PAID", "PARTIALLY_REFUNDED", "REFUNDED", "PENDING_PAYMENT"] } },
     _count: { _all: true },
     _sum: { discountMinor: true },
   });
   return coupons.map((c) => {
-    const paid = stats.find((s) => s.couponId === c.id && s.status === "PAID");
+    // Pedidos reembolsados continuam a contar: a utilização do cupão não é devolvida (ADR-0014).
+    const paidRows = stats.filter((s) => s.couponId === c.id && s.status !== "PENDING_PAYMENT");
+    const paid = {
+      _count: { _all: paidRows.reduce((a, s) => a + s._count._all, 0) },
+      _sum: { discountMinor: paidRows.reduce((a, s) => a + (s._sum.discountMinor ?? 0n), 0n) },
+    };
     const pending = stats.find((s) => s.couponId === c.id && s.status === "PENDING_PAYMENT");
     return {
       id: c.id,

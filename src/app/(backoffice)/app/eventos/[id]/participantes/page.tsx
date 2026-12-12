@@ -1,5 +1,7 @@
 import { Search } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { can } from "@/modules/identity/domain/auth-context";
 import { listAttendees } from "@/modules/checkin/application/event-metrics";
 import { requireAuth } from "@/modules/identity/infrastructure/next-session";
 import { isAppError } from "@/shared/domain/errors";
@@ -24,6 +26,7 @@ export default async function AttendeesPage({ params, searchParams }: Props) {
     throw error;
   }
   const { event, items, total, page, pages } = data;
+  const canSeeOrders = can(ctx, "order.read");
   const qs = (n: number) => `?${new URLSearchParams({ ...(q ? { q } : {}), p: String(n) })}`;
 
   return (
@@ -68,7 +71,13 @@ export default async function AttendeesPage({ params, searchParams }: Props) {
                     <td className="px-5 py-3 font-mono text-xs">
                       {t.publicCode}
                       <br />
-                      <span className="text-muted">{t.order.publicCode}</span>
+                      {canSeeOrders ? (
+                        <Link href={`/app/reembolsos/pedido/${t.orderId}`} className="text-brand hover:underline">
+                          {t.order.publicCode}
+                        </Link>
+                      ) : (
+                        <span className="text-muted">{t.order.publicCode}</span>
+                      )}
                     </td>
                     <td className="tabular px-5 py-3 text-xs text-on-surface-variant">
                       {t.checkedInAt ? formatInZone(t.checkedInAt, event.timezone) : "—"}

@@ -5,6 +5,8 @@ import type {
   CreateCheckoutInput,
   CreateCheckoutResult,
   PaymentGateway,
+  RefundInput,
+  RefundResult,
   VerifiedWebhookEvent,
   WebhookEventType,
 } from "../domain/gateway";
@@ -20,7 +22,7 @@ const TOLERANCE_SECONDS = 300;
 
 const bodySchema = z.object({
   id: z.string().min(8).max(100),
-  type: z.enum(["payment.succeeded", "payment.failed"]),
+  type: z.enum(["payment.succeeded", "payment.failed", "refund.succeeded", "refund.failed"]),
   data: z.object({
     providerReference: z.string().min(1).max(100),
     amountMinor: z.string().regex(/^\d{1,18}$/),
@@ -68,6 +70,14 @@ export class MockPaymentGateway implements PaymentGateway {
       providerReference: `mock_${input.paymentId}`,
       redirectUrl: `/pagamento-simulado/${input.paymentId}`,
     };
+  }
+
+  /**
+   * Reembolso SIMULADO: confirma no momento, com uma referência derivada da chave de idempotência
+   * (repetir devolve a mesma referência, como num provider real). Nenhum dinheiro se move.
+   */
+  async refund(input: RefundInput): Promise<RefundResult> {
+    return { providerReference: `mock_rf_${input.idempotencyKey}`, status: "SUCCEEDED" };
   }
 
   verifyWebhook(rawBody: string, headers: Headers, now = new Date()): VerifiedWebhookEvent {
