@@ -1,17 +1,17 @@
 "use client";
 
 import { clsx } from "clsx";
-import { CalendarDays, KeyRound, LayoutGrid, ScanLine, ShieldCheck } from "lucide-react";
+import { CalendarDays, KeyRound, LayoutGrid, ScanLine, ShieldCheck, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export interface NavItem {
   href: string;
   label: string;
-  icon: "grid" | "calendar" | "scan" | "team" | "key";
+  icon: "grid" | "calendar" | "scan" | "team" | "key" | "refund";
 }
 
-const ICONS = { grid: LayoutGrid, calendar: CalendarDays, scan: ScanLine, team: ShieldCheck, key: KeyRound };
+const ICONS = { grid: LayoutGrid, calendar: CalendarDays, scan: ScanLine, team: ShieldCheck, key: KeyRound, refund: Undo2 };
 
 export function NavLinks({ items, horizontal = false }: { items: NavItem[]; horizontal?: boolean }) {
   const pathname = usePathname();

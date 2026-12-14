@@ -38,6 +38,9 @@ export async function applyPaymentEvent(
     }
     const payment = await tx.payment.findUniqueOrThrow({ where: { id: locked[0].id }, include: { order: true } });
 
+    if (event.type !== "payment.succeeded" && event.type !== "payment.failed") {
+      throw new Error(`Evento ${event.type} não é um evento de pagamento`);
+    }
     if (event.type === "payment.failed") {
       if (payment.status !== "PENDING") return "ALREADY_PROCESSED";
       await tx.payment.update({
@@ -54,7 +57,11 @@ export async function applyPaymentEvent(
       return "FAILED_RECORDED";
     }
 
-    if (payment.status === "SUCCEEDED") return "ALREADY_PROCESSED";
+    // Um pagamento já reembolsado (total ou parcialmente) também já foi confirmado: um reenvio do
+    // webhook de sucesso não pode voltar a emitir bilhetes nem a lançar a venda no ledger.
+    if (payment.status === "SUCCEEDED" || payment.status === "PARTIALLY_REFUNDED" || payment.status === "REFUNDED") {
+      return "ALREADY_PROCESSED";
+    }
 
     if (event.amountMinor !== payment.amountMinor || event.currency !== payment.currency) {
       await tx.payment.update({

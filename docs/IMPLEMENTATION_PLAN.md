@@ -1,7 +1,7 @@
 # Plano de implementação
 
 Estados: `done` · `in progress` · `todo` · `blocked` (bloqueado por decisão/credencial externa).
-Atualizado: 2026-12-04.
+Atualizado: 2026-12-11.
 
 ## Fase 0 — Fundações
 
@@ -12,7 +12,7 @@ Atualizado: 2026-12-04.
 | Geração de `.env` com segredos aleatórios | done | `npm run setup:env` — recusa sobrescrever, nunca imprime |
 | Prisma schema + migrações + constraints SQL | done | CHECK, índices únicos parciais, trigger append-only no ledger |
 | Logger JSON com redação de segredos | done | |
-| Lint, typecheck, testes (Vitest unit + integração) | done | 117 testes |
+| Lint, typecheck, testes (Vitest unit + integração) | done | 165 testes |
 | Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
 | Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
 | Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
@@ -56,7 +56,7 @@ Atualizado: 2026-12-04.
 
 | Item | Estado | Notas |
 |---|---|---|
-| Reembolsos (fluxo completo) | todo | Modelo `Refund` existe |
+| Reembolsos (fluxo completo) | done | ADR-0014 — por bilhete, com o desconto do cupão repartido (soma exata ao total pago); pedido do comprador até ao início do evento, decisão pela equipa (`finance.refund`) ou reembolso direto; bilhetes anulados e lugares devolvidos na aprovação; estorno no ledger só com confirmação do provider (webhook `refund.*`); idempotente, trigger que impede devolver mais do que o pago; painel `/app/reembolsos`. Só em modo simulado: reembolsos reais continuam bloqueados |
 | Carteira / pedidos de levantamento | todo | Modelo `PayoutRequest` existe |
 | Multicaixa Express / referência (AO) | blocked | Requer contrato, documentação oficial e credenciais sandbox |
 | MB WAY / Multibanco / cartão (PT) | blocked | Idem — ver `SERVICE_LANDSCAPE.md` |

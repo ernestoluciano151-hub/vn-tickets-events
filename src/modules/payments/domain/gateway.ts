@@ -19,11 +19,31 @@ export interface CreateCheckoutResult {
   redirectUrl: string;
 }
 
-export type WebhookEventType = "payment.succeeded" | "payment.failed";
+export type WebhookEventType = "payment.succeeded" | "payment.failed" | "refund.succeeded" | "refund.failed";
+
+export interface RefundInput {
+  refundId: string;
+  /** Enviada ao provider: repetir o pedido com a mesma chave nunca devolve o dinheiro duas vezes. */
+  idempotencyKey: string;
+  paymentProviderReference: string;
+  amount: Money;
+  reason: string;
+}
+
+/**
+ * Resposta do provider a um pedido de reembolso. PENDING = a confirmação chega mais tarde por webhook
+ * (`refund.succeeded` / `refund.failed`), com `providerReference` igual ao devolvido aqui.
+ */
+export interface RefundResult {
+  providerReference: string;
+  status: "SUCCEEDED" | "PENDING" | "FAILED";
+  failureReason?: string;
+}
 
 export interface VerifiedWebhookEvent {
   eventId: string;
   type: WebhookEventType;
+  /** Referência do pagamento (eventos payment.*) ou do reembolso (eventos refund.*). */
   providerReference: string;
   amountMinor: bigint;
   currency: CurrencyCode;
@@ -33,6 +53,8 @@ export interface VerifiedWebhookEvent {
 export interface PaymentGateway {
   readonly provider: PaymentProvider;
   createCheckout(input: CreateCheckoutInput): Promise<CreateCheckoutResult>;
+  /** Pede a devolução (total ou parcial) de um pagamento confirmado. Idempotente por `idempotencyKey`. */
+  refund(input: RefundInput): Promise<RefundResult>;
   /**
    * Verifica assinatura + janela temporal (anti-replay) e devolve o evento normalizado.
    * Lança WebhookVerificationError se a verificação falhar.

@@ -1,6 +1,6 @@
 # ADR-0012 — Cupões de desconto
 
-**Estado:** aceite · **Data:** 2026-12-04 · Completa o ADR-0004 (checkout).
+**Estado:** aceite · **Data:** 2026-12-04 · Completa o ADR-0004 (checkout). A repartição do desconto por bilhete, para reembolsos, está no ADR-0014.
 
 ## Decisão
 

@@ -5,14 +5,18 @@ import { logger } from "@/shared/infrastructure/logger";
 import type { QrSigner } from "@/modules/ticketing/application/issue-tickets";
 import { type PaymentGateway, WebhookVerificationError } from "../domain/gateway";
 import { applyPaymentEvent, type ConfirmationOutcome } from "./confirm-payment";
+import { applyRefundEvent, type RefundEventOutcome } from "./refunds";
 
-export type WebhookResult = { status: "processed"; outcome: ConfirmationOutcome } | { status: "duplicate" };
+export type WebhookResult =
+  | { status: "processed"; outcome: ConfirmationOutcome | RefundEventOutcome }
+  | { status: "duplicate" };
 
 /**
  * Pipeline de webhooks:
  *  1. Verificação de assinatura e janela temporal (anti-replay) pelo adaptador.
  *  2. Deduplicação por (provider, event ID) — constraint única em `webhook_events`.
- *  3. Processamento transacional; falhas ficam registadas e o provider pode reenviar.
+ *  3. Processamento transacional (pagamentos ou reembolsos); falhas ficam registadas e o provider
+ *     pode reenviar.
  */
 export async function processPaymentWebhook(
   db: PrismaClient,
@@ -59,7 +63,10 @@ export async function processPaymentWebhook(
   }
 
   try {
-    const outcome = await applyPaymentEvent(db, provider, event, sign);
+    const outcome =
+      event.type === "refund.succeeded" || event.type === "refund.failed"
+        ? await applyRefundEvent(db, provider, event)
+        : await applyPaymentEvent(db, provider, event, sign);
     await db.webhookEvent.update({
       where: { id: record.id },
       data: { status: "PROCESSED", processedAt: new Date(), attempts: { increment: 1 }, lastError: null },

@@ -94,9 +94,11 @@ export default async function EventDashboardPage({ params }: { params: Promise<{
           icon={<Ticket className="h-5 w-5" />}
         />
         <KpiCard
-          label="Receita bruta confirmada"
+          label="Receita líquida confirmada"
           value={fmtMoney(m.revenueMinor, event.currency)}
-          hint={`${fmtInt(m.paidOrders)} pedidos pagos · ${fmtInt(m.pendingOrders)} pendentes`}
+          hint={`${fmtInt(m.paidOrders)} pedidos pagos · ${fmtInt(m.pendingOrders)} pendentes${
+            m.refunds > 0 ? ` · ${fmtMoney(m.refundedMinor, event.currency)} reembolsados` : ""
+          }`}
           icon={<Banknote className="h-5 w-5" />}
         />
         <KpiCard

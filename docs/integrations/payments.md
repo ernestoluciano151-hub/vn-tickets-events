@@ -39,4 +39,12 @@ interface PaymentGateway {
 6. Só então `PAYMENTS_MODE=live` + `PAYMENTS_LIVE_APPROVED=true`, com aprovação explícita.
 
 ## Fora de âmbito (por agora)
-Reembolsos automáticos via API, pagamentos parciais, conciliação bancária automática, emissão de faturas certificadas.
+Pagamentos parciais, conciliação bancária automática, emissão de faturas certificadas (e notas de crédito).
+
+## Reembolsos
+O fluxo está implementado sobre a porta `PaymentGateway.refund()` e os webhooks `refund.succeeded` / `refund.failed` (ADR-0014). Só o gateway simulado o implementa. Cada adaptador real terá de:
+- enviar a chave de idempotência do reembolso ao provider (se a API o suportar; caso contrário, consultar o estado antes de repetir);
+- devolver `SUCCEEDED`, `PENDING` ou `FAILED` conforme a resposta documentada;
+- mapear os eventos de reembolso do provider para `refund.succeeded` / `refund.failed`, com a referência devolvida no pedido.
+
+Reembolsos reais exigem o provider contratado e autorização explícita, tal como os pagamentos.
