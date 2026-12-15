@@ -1,13 +1,14 @@
 "use client";
 
 import { clsx } from "clsx";
-import { Building2, LayoutGrid, ScrollText } from "lucide-react";
+import { Banknote, Building2, LayoutGrid, ScrollText } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/admin", label: "Visão geral", Icon: LayoutGrid },
   { href: "/admin/organizacoes", label: "Organizações", Icon: Building2 },
+  { href: "/admin/levantamentos", label: "Levantamentos", Icon: Banknote },
   { href: "/admin/auditoria", label: "Auditoria", Icon: ScrollText },
 ];
 

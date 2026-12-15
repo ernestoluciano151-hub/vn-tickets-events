@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "scripts/dist/**",
     "references/**",
     "backups/**",
+    // Worktrees de sessões paralelas (cópias do repositório com o seu próprio lint):
+    ".claude/**",
   ]),
 ]);
 

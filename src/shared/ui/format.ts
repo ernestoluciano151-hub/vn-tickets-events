@@ -1,4 +1,4 @@
-import type { CheckinResult, OrderStatus, RefundStatus, TicketStatus, EventStatus, BatchStatus } from "@prisma/client";
+import type { CheckinResult, OrderStatus, PayoutStatus, RefundStatus, TicketStatus, EventStatus, BatchStatus } from "@prisma/client";
 import { type CurrencyCode, formatMoney, money } from "@/shared/domain/money";
 
 export const fmtMoney = (amountMinor: bigint, currency: CurrencyCode) => formatMoney(money(amountMinor, currency));
@@ -55,4 +55,14 @@ export const REFUND_STATUS: Record<RefundStatus, { label: string; tone: Tone }> 
   SUCCEEDED: { label: "Reembolsado", tone: "success" },
   FAILED: { label: "Falhou", tone: "danger" },
   REJECTED: { label: "Recusado", tone: "neutral" },
+};
+
+export const PAYOUT_STATUS: Record<PayoutStatus, { label: string; tone: Tone }> = {
+  REQUESTED: { label: "Por aprovar", tone: "warning" },
+  APPROVED: { label: "Aprovado", tone: "brand" },
+  PROCESSING: { label: "Em transferência", tone: "brand" },
+  PAID: { label: "Transferido", tone: "success" },
+  FAILED: { label: "Falhou", tone: "danger" },
+  REJECTED: { label: "Recusado", tone: "neutral" },
+  CANCELLED: { label: "Cancelado", tone: "neutral" },
 };

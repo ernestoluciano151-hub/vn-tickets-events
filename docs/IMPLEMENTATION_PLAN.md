@@ -12,7 +12,7 @@ Atualizado: 2026-12-15.
 | Geração de `.env` com segredos aleatórios | done | `npm run setup:env` — recusa sobrescrever, nunca imprime |
 | Prisma schema + migrações + constraints SQL | done | CHECK, índices únicos parciais, trigger append-only no ledger |
 | Logger JSON com redação de segredos | done | |
-| Lint, typecheck, testes (Vitest unit + integração) | done | 190 testes |
+| Lint, typecheck, testes (Vitest unit + integração) | done | 214 testes |
 | Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
 | Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
 | Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
@@ -57,7 +57,7 @@ Atualizado: 2026-12-15.
 | Item | Estado | Notas |
 |---|---|---|
 | Reembolsos (fluxo completo) | done | ADR-0014 — por bilhete, com o desconto do cupão repartido (soma exata ao total pago); pedido do comprador até ao início do evento, decisão pela equipa (`finance.refund`) ou reembolso direto; bilhetes anulados e lugares devolvidos na aprovação; estorno no ledger só com confirmação do provider (webhook `refund.*`); idempotente, trigger que impede devolver mais do que o pago; painel `/app/reembolsos`. Só em modo simulado: reembolsos reais continuam bloqueados |
-| Carteira / pedidos de levantamento | todo | Modelo `PayoutRequest` existe |
+| Carteira / pedidos de levantamento | done | ADR-0016 — saldo por moeda derivado do ledger; receita retida até 7 dias depois do fim do evento (cancelados retidos); conta de destino só com IBAN mascarado, mudada só pelo organizador, com bloqueio de 24 h; pedido pelo organizador ou responsável financeiro (um em aberto por moeda, idempotente, trigger contra saldo do ledger); aprovação ou recusa pela plataforma em `/admin/levantamentos`; transferência confirmada lançada no ledger (`PAYOUT`). Só em modo simulado: transferências reais bloqueadas |
 | Multicaixa Express / referência (AO) | blocked | Requer contrato, documentação oficial e credenciais sandbox |
 | MB WAY / Multibanco / cartão (PT) | blocked | Idem — ver `SERVICE_LANDSCAPE.md` |
 | Faturação certificada (AGT / AT) | blocked | Requer software/fornecedor certificado; **não** declarar conformidade |

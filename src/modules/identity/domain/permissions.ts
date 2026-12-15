@@ -19,6 +19,8 @@ export const PERMISSIONS = [
   "finance.read",
   "finance.refund",
   "finance.payout",
+  // Mudar a conta bancária de destino dos levantamentos: só o organizador (ADR-0016).
+  "finance.payout_account",
   "member.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];

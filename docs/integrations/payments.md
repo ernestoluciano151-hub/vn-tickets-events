@@ -48,3 +48,12 @@ O fluxo está implementado sobre a porta `PaymentGateway.refund()` e os webhooks
 - mapear os eventos de reembolso do provider para `refund.succeeded` / `refund.failed`, com a referência devolvida no pedido.
 
 Reembolsos reais exigem o provider contratado e autorização explícita, tal como os pagamentos.
+
+## Levantamentos
+A carteira e os levantamentos estão implementados sobre a porta `PayoutGateway.send()` (ADR-0016). Só existe o adaptador simulado (`mock_po_<id>`, confirmação imediata). Um adaptador bancário real terá de:
+- receber o IBAN completo diretamente (o VN TICKETS só guarda a versão mascarada) e devolver uma referência de beneficiário;
+- aceitar a chave de idempotência (id do levantamento) para que repetir nunca transfira duas vezes;
+- devolver `SUCCEEDED`, `PENDING` (com referência) ou `FAILED` com motivo, e definir como confirma transferências pendentes (webhook ou consulta);
+- permitir reconciliação com o extrato.
+
+Levantamentos reais exigem o provider contratado, documentação oficial, credenciais e autorização explícita. Em `sandbox` e `live`, `getPayoutGateway()` recusa com `INTEGRATION_DISABLED`.
