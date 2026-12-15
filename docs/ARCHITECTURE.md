@@ -57,6 +57,13 @@ CSP com nonce por pedido (`src/proxy.ts`), HSTS em produção, `X-Frame-Options:
 - **Tempo real** — o worker publica sinais no Redis; a app mantém uma subscrição partilhada por processo e serve SSE em `/api/realtime/events/:eventId` (só tópicos, nunca dados; ADR-0008).
 - **migrate** — `prisma migrate deploy`, one-shot antes de cada deploy.
 
+## Observabilidade
+
+- **Health:** `/api/health/live` (processo) e `/api/health/ready` (PostgreSQL obrigatório → 503; Redis, heartbeat do worker e atraso da outbox → `degraded`). Detalhe só com `MONITORING_TOKEN`.
+- **Métricas:** `/api/internal/metrics` (formato Prometheus, Bearer token, bloqueado no Nginx). Registo em memória partilhado por `globalThis` (`src/shared/infrastructure/metrics.ts`) + estado lido no momento da recolha (outbox, webhooks, reembolsos, reservas, worker).
+- **Logs:** JSON por linha com `service` e `requestId`. O `apiHandler` abre um contexto `AsyncLocalStorage`; o ID vem do Nginx (`X-Request-Id`), passa para `outbox_events.payload._requestId` e volta aos logs do worker. O worker reporta heartbeat e contadores no Redis.
+- **Alertas:** regras Prometheus em `deploy/monitoring/` (ADR-0015).
+
 ## Decisões
 
-Ver `docs/decisions/` (ADR-0001 a ADR-0014).
+Ver `docs/decisions/` (ADR-0001 a ADR-0015).

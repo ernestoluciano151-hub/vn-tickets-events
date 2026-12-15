@@ -2,6 +2,7 @@ import type { PaymentProvider, PrismaClient } from "@prisma/client";
 import { AppError } from "@/shared/domain/errors";
 import { isUniqueViolation } from "@/shared/infrastructure/db";
 import { logger } from "@/shared/infrastructure/logger";
+import { getMetrics } from "@/shared/infrastructure/metrics";
 import type { QrSigner } from "@/modules/ticketing/application/issue-tickets";
 import { type PaymentGateway, WebhookVerificationError } from "../domain/gateway";
 import { applyPaymentEvent, type ConfirmationOutcome } from "./confirm-payment";
@@ -10,6 +11,16 @@ import { applyRefundEvent, type RefundEventOutcome } from "./refunds";
 export type WebhookResult =
   | { status: "processed"; outcome: ConfirmationOutcome | RefundEventOutcome }
   | { status: "duplicate" };
+
+type WebhookOutcome = "processed" | "duplicate" | "rejected" | "failed";
+
+function countWebhook(provider: string, outcome: WebhookOutcome): void {
+  try {
+    getMetrics().webhooks.inc({ provider, outcome });
+  } catch {
+    /* métricas são best-effort */
+  }
+}
 
 /**
  * Pipeline de webhooks:
@@ -31,6 +42,7 @@ export async function processPaymentWebhook(
   } catch (error) {
     if (error instanceof WebhookVerificationError) {
       logger.warn("webhook.verification_failed", { provider: gateway.provider, reason: error.message });
+      countWebhook(gateway.provider, "rejected");
       throw new AppError("UNAUTHENTICATED", "Webhook não autenticado.");
     }
     throw error;
@@ -40,7 +52,10 @@ export async function processPaymentWebhook(
   let record = await db.webhookEvent.findUnique({
     where: { provider_externalEventId: { provider, externalEventId: event.eventId } },
   });
-  if (record?.status === "PROCESSED" || record?.status === "IGNORED") return { status: "duplicate" };
+  if (record?.status === "PROCESSED" || record?.status === "IGNORED") {
+    countWebhook(provider, "duplicate");
+    return { status: "duplicate" };
+  }
   if (!record) {
     try {
       record = await db.webhookEvent.create({
@@ -57,7 +72,10 @@ export async function processPaymentWebhook(
         },
       });
     } catch (error) {
-      if (isUniqueViolation(error)) return { status: "duplicate" };
+      if (isUniqueViolation(error)) {
+        countWebhook(provider, "duplicate");
+        return { status: "duplicate" };
+      }
       throw error;
     }
   }
@@ -72,6 +90,7 @@ export async function processPaymentWebhook(
       data: { status: "PROCESSED", processedAt: new Date(), attempts: { increment: 1 }, lastError: null },
     });
     logger.info("webhook.processed", { provider, eventId: event.eventId, outcome });
+    countWebhook(provider, "processed");
     return { status: "processed", outcome };
   } catch (error) {
     await db.webhookEvent.update({
@@ -83,6 +102,7 @@ export async function processPaymentWebhook(
       },
     });
     logger.error("webhook.processing_failed", { provider, eventId: event.eventId, error });
+    countWebhook(provider, "failed");
     throw error instanceof AppError ? error : new AppError("UNAVAILABLE", "Falha ao processar webhook.");
   }
 }

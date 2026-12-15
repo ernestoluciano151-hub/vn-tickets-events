@@ -1,7 +1,11 @@
 /**
  * Logger estruturado (JSON por linha) com redação de segredos e PII.
  * Não depende de bibliotecas externas para manter o arranque leve.
+ *
+ * Cada linha leva `ts`, `level`, `msg`, `service` (app/worker) e, dentro de um pedido,
+ * o `requestId` do contexto (ADR-0015) — pronta para um agregador ler do stdout.
  */
+import { currentRequestId } from "./request-context";
 
 type Level = "debug" | "info" | "warn" | "error";
 const LEVELS: Record<Level, number> = { debug: 10, info: 20, warn: 30, error: 40 };
@@ -32,12 +36,22 @@ function currentLevel(): Level {
   return l && l in LEVELS ? l : "info";
 }
 
+let service = process.env.LOG_SERVICE ?? "app";
+
+/** Identifica o processo nas linhas de log (ex.: `worker`). */
+export function setLogService(name: string): void {
+  service = name;
+}
+
 function write(level: Level, msg: string, fields?: Record<string, unknown>): void {
   if (LEVELS[level] < LEVELS[currentLevel()]) return;
+  const requestId = currentRequestId();
   const line = JSON.stringify({
     ts: new Date().toISOString(),
     level,
     msg,
+    service,
+    ...(requestId ? { requestId } : {}),
     ...(fields ? (redact(fields) as Record<string, unknown>) : {}),
   });
   if (level === "error" || level === "warn") console.error(line);

@@ -23,6 +23,8 @@ const schema = z.object({
     .transform((v) => v === "true"),
   MOCK_PAYMENT_WEBHOOK_SECRET: z.string().min(32).optional(),
   CHECKOUT_RESERVATION_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
+  // Token Bearer da monitorização interna (métricas e readiness detalhada — ADR-0015). Opcional.
+  MONITORING_TOKEN: z.string().min(32).optional(),
 });
 
 export type ServerEnv = z.infer<typeof schema>;

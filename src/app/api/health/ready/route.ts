@@ -1,26 +1,21 @@
 import { NextResponse } from "next/server";
 import { db } from "@/shared/infrastructure/db";
+import { internalAccess } from "@/shared/infrastructure/internal-auth";
+import { checkReadiness } from "@/shared/infrastructure/ops-status";
 import { getRedis } from "@/shared/infrastructure/redis";
 
-async function check(fn: () => Promise<unknown>, timeoutMs = 1500): Promise<{ ok: boolean; ms: number }> {
-  const started = performance.now();
-  try {
-    await Promise.race([fn(), new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), timeoutMs))]);
-    return { ok: true, ms: Math.round(performance.now() - started) };
-  } catch {
-    return { ok: false, ms: Math.round(performance.now() - started) };
-  }
-}
-
 /**
- * Readiness: PostgreSQL é obrigatório; Redis é degradável (rate limiting cai para memória).
- * Não expõe versões, hosts nem mensagens de erro.
+ * Readiness (ADR-0015): PostgreSQL é obrigatório (503 sem ele); Redis, worker da outbox e atraso
+ * da outbox só degradam (200 com `status: "degraded"`).
+ *
+ * Público: só `{ status }`. Com `Authorization: Bearer <MONITORING_TOKEN>`: detalhe por verificação
+ * (tempos, idade do heartbeat do worker, eventos por publicar). Nunca versões, hosts nem erros.
  */
-export async function GET() {
-  const [database, redis] = await Promise.all([check(() => db.$queryRaw`SELECT 1`), check(() => getRedis().ping())]);
-  const status = !database.ok ? "unavailable" : redis.ok ? "ok" : "degraded";
-  return NextResponse.json(
-    { status, checks: { database, redis } },
-    { status: database.ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
-  );
+export async function GET(request: Request) {
+  const report = await checkReadiness({ db, redis: getRedis() });
+  const detailed = internalAccess(request.headers) === "granted";
+  return NextResponse.json(detailed ? { status: report.status, checks: report.checks } : { status: report.status }, {
+    status: report.httpStatus,
+    headers: { "Cache-Control": "no-store" },
+  });
 }

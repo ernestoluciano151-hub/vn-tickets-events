@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { randomUUID } from "node:crypto";
+import { currentRequestId, REQUEST_ID_PATTERN } from "./request-context";
 
 /**
  * IP do cliente. Só confia em X-Forwarded-For quando TRUST_PROXY_HOPS > 0
@@ -21,9 +22,11 @@ export function clientIpFrom(h: Headers): string {
   return "local";
 }
 
+/** ID de correlação: o do Nginx (`X-Request-Id`) quando válido; senão o do contexto ou um novo. */
 export function requestIdFrom(h: Headers): string {
   const incoming = h.get("x-request-id");
-  return incoming && /^[A-Za-z0-9-]{8,64}$/.test(incoming) ? incoming : randomUUID();
+  if (incoming && REQUEST_ID_PATTERN.test(incoming)) return incoming;
+  return currentRequestId() ?? randomUUID();
 }
 
 export async function currentRequestMeta(): Promise<{ ip: string; requestId: string; userAgent: string | null }> {

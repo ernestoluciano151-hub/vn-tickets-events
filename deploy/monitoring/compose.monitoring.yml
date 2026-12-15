@@ -1,0 +1,67 @@
+# VN TICKETS & EVENTS — stack de monitorização (MODELO, ADR-0015). Não aplicado num servidor.
+#
+# Uso na VPS, a partir da raiz do repositório:
+#   docker compose -f docker-compose.yml -f deploy/monitoring/compose.monitoring.yml \
+#     --profile app --profile monitoring up -d
+#
+# Pré-requisitos (ver docs/DEPLOYMENT.md, secção "Monitorização"):
+#   - ficheiro com o MONITORING_TOKEN em ${MONITORING_TOKEN_FILE} (chmod 600, fora do repositório);
+#   - diretório ${BACKUP_METRICS_DIR} onde scripts/backup.sh escreve vn_backup.prom.
+# Os caminhos são relativos à raiz do repositório (diretório do primeiro ficheiro -f).
+# Nada é publicado em interfaces públicas: interfaces web só em 127.0.0.1 (aceder por túnel SSH).
+# Rever as versões das imagens antes de usar e fixá-las por digest.
+
+services:
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-5GB}
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ${MONITORING_TOKEN_FILE:-/etc/vn-tickets/monitoring_token}:/etc/prometheus/secrets/monitoring_token:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks: [backend]
+    deploy:
+      resources:
+        limits:
+          memory: ${PROMETHEUS_MEMORY_LIMIT:-512m}
+
+  alertmanager:
+    profiles: ["monitoring"]
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./deploy/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - amdata:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    networks: [backend]
+
+  # Disco, memória e CPU do host; lê também as métricas de backup (textfile collector).
+  node-exporter:
+    profiles: ["monitoring"]
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+      - --collector.textfile.directory=/textfile
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+      - ${BACKUP_METRICS_DIR:-/var/lib/vn-tickets/metrics}:/textfile:ro
+    networks: [backend]
+
+volumes:
+  promdata:
+  amdata:

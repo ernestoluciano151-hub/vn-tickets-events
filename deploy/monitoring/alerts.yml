@@ -1,0 +1,230 @@
+# VN TICKETS & EVENTS — regras de alerta (Prometheus) — ADR-0015
+#
+# MODELO — ainda não aplicado num servidor. Os limiares estão explicados em
+# docs/decisions/0015-monitorizacao.md e o que fazer em cada alerta em docs/DEPLOYMENT.md
+# (secção "Monitorização"). Validar com: promtool check rules alerts.yml
+#
+# Severidade: `critical` = afeta vendas/entradas agora; `warning` = degradação a ver no próprio dia.
+
+groups:
+  - name: vn-disponibilidade
+    rules:
+      - alert: VNAppDown
+        expr: up{job="vn-app"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "A app não responde à recolha de métricas há 2 min"
+          description: "O Prometheus não consegue ler /api/internal/metrics. Ver `docker compose ps` e os logs do contentor app."
+
+      - alert: VNPostgresDown
+        expr: vn_dependency_up{dependency="postgres"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "PostgreSQL inacessível a partir da app"
+          description: "Sem BD não há vendas nem check-in online. A readiness devolve 503."
+
+      - alert: VNRedisDown
+        expr: vn_dependency_up{dependency="redis"} == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Redis inacessível há 5 min"
+          description: "Check-in e vendas continuam; tempo real em polling e rate limiting em memória (ADR-0003). O estado do worker fica desconhecido."
+
+      - alert: VNHighServerErrorRate
+        expr: |
+          (
+            sum(rate(vn_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(vn_http_requests_total[5m]))
+          ) > 0.05
+          and sum(rate(vn_http_requests_total[5m])) > 0.1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Mais de 5% de respostas 5xx nas rotas de API (5 min)"
+          description: "Taxa de 5xx {{ $value | humanizePercentage }}. Procurar `*.unhandled` e `*.failed` nos logs pelo requestId."
+
+      - alert: VNUnhandledErrors
+        expr: sum(increase(vn_unhandled_errors_total[10m])) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: "Erros não tratados em páginas/server actions (> 5 em 10 min)"
+          description: "Procurar `request.unhandled_error` nos logs (routePath, digest)."
+
+      - alert: VNEventLoopLag
+        expr: nodejs_eventloop_delay_p99_seconds > 0.5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Event loop da app atrasado (p99 > 500 ms)"
+          description: "Processo saturado: CPU ou trabalho síncrono pesado. Ver CPU da VPS e ADR-0006 (quando escalar)."
+
+  - name: vn-outbox-worker
+    rules:
+      - alert: VNWorkerHeartbeatMissing
+        expr: vn_worker_up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Worker da outbox sem heartbeat"
+          description: "Dashboards deixam de atualizar em tempo real e as reservas expiradas não são libertadas. Ver `docker compose ps worker` e os logs."
+
+      - alert: VNOutboxStalled
+        expr: vn_outbox_oldest_pending_age_seconds > 120
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Outbox com eventos por publicar há mais de 2 min"
+          description: "Evento mais antigo com {{ $value | humanizeDuration }}. Worker parado ou Redis indisponível."
+
+      - alert: VNOutboxStalledCritical
+        expr: vn_outbox_oldest_pending_age_seconds > 600
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Outbox parada há mais de 10 min"
+          description: "Tempo real parado. Ver o worker e o Redis."
+
+      - alert: VNOutboxDeadEvents
+        expr: vn_outbox_dead_events > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Eventos da outbox abandonados após 20 tentativas"
+          description: "Não voltam a ser publicados sozinhos. Ver `outbox.event_abandoned` nos logs e `last_error` na tabela outbox_events."
+
+      - alert: VNReservationsNotReleased
+        expr: vn_reservations_overdue > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Reservas expiradas há mais de 5 min por libertar"
+          description: "Lugares presos em pedidos por pagar. O varrimento do worker (a cada 60 s) não está a correr ou falha (`reservations.release_failed`)."
+
+  - name: vn-checkin
+    rules:
+      - alert: VNCheckinLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(vn_checkin_validation_duration_seconds_bucket[5m]))) > 0.3
+          and sum(rate(vn_checkin_validation_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 da validação de bilhetes acima de 300 ms"
+          description: "p95 = {{ $value | humanizeDuration }}. Limiar de revisão da ADR-0006. Ver pool de ligações e carga da BD."
+
+      - alert: VNCheckinLatencyCritical
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(vn_checkin_validation_duration_seconds_bucket[5m]))) > 1
+          and sum(rate(vn_checkin_validation_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "p95 da validação de bilhetes acima de 1 s"
+          description: "Filas nas portarias. Considerar o modo offline nos terminais (ADR-0009) enquanto se investiga."
+
+  - name: vn-pagamentos
+    rules:
+      - alert: VNWebhooksFailed
+        expr: vn_webhook_events_failed > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Webhooks de pagamento em FAILED há 15 min"
+          description: "{{ $value }} webhook(s) falharam e o provider ainda não os reenviou com sucesso. Ver `webhook.processing_failed`."
+
+      - alert: VNWebhooksRejected
+        expr: sum(increase(vn_webhooks_total{outcome="rejected"}[15m])) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: "Webhooks com assinatura inválida (> 5 em 15 min)"
+          description: "Segredo do provider mal configurado ou tentativa de falsificação. Ver `webhook.verification_failed`."
+
+      - alert: VNWebhooksStuck
+        expr: vn_webhook_events_stuck > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Webhooks gravados mas não processados"
+          description: "Processamento interrompido a meio (ex.: reinício). O provider deve reenviar; confirmar em webhook_events."
+
+      - alert: VNRefundsFailed
+        expr: vn_refunds_failed > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "Reembolsos em FAILED"
+          description: "Precisam de nova tentativa ou decisão em /app/reembolsos (ADR-0014)."
+
+      - alert: VNRefundsStuck
+        expr: vn_refunds_stuck > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Reembolsos sem confirmação do provider há mais de 30 min"
+          description: "Pedido enviado ao provider sem webhook `refund.*` de volta."
+
+  - name: vn-seguranca
+    rules:
+      - alert: VNLoginFailuresSpike
+        expr: sum(increase(vn_auth_failures_total[15m])) > 50
+        labels: { severity: warning }
+        annotations:
+          summary: "Mais de 50 falhas de autenticação em 15 min"
+          description: "Possível ataque de credenciais. Ver audit_logs (`auth.login_failed`, `auth.mfa_failed`) e o rate limiting."
+
+      - alert: VNRateLimitingSustained
+        expr: sum by (rule) (rate(vn_rate_limited_total[5m])) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Rate limiting a recusar mais de 1 pedido/s ({{ $labels.rule }})"
+          description: "Abuso, cliente em ciclo ou limite demasiado baixo para um evento grande."
+
+  - name: vn-host
+    rules:
+      - alert: VNDiskSpaceLow
+        expr: |
+          node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"}
+          / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"} < 0.15
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Disco da VPS com menos de 15% livre"
+          description: "PostgreSQL, Redis (AOF), logs e backups locais partilham o disco."
+
+      - alert: VNDiskSpaceCritical
+        expr: |
+          node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"}
+          / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"} < 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Disco da VPS com menos de 5% livre"
+          description: "Risco de o PostgreSQL parar de aceitar escritas."
+
+      - alert: VNBackupOverdue
+        expr: time() - vn_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Último backup com sucesso há mais de 26 h"
+          description: "O cron diário de scripts/backup.sh falhou ou não correu."
+
+      - alert: VNBackupMetricMissing
+        expr: absent(vn_backup_last_success_timestamp_seconds)
+        for: 26h
+        labels: { severity: warning }
+        annotations:
+          summary: "Sem registo de backups"
+          description: "scripts/backup.sh não está a escrever BACKUP_METRICS_DIR, ou o node-exporter não lê esse diretório."
+
+      - alert: VNNodeExporterDown
+        expr: up{job="node"} == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "node-exporter não responde"
+          description: "Sem métricas de disco nem de backups."

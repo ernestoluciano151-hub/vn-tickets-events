@@ -1,5 +1,6 @@
 import { AppError } from "@/shared/domain/errors";
 import { logger } from "./logger";
+import { getMetrics, rateLimitRuleName } from "./metrics";
 import { getRedis } from "./redis";
 
 /**
@@ -39,6 +40,7 @@ async function hit(rule: RateLimitRule): Promise<number> {
     return count;
   } catch (error) {
     logger.warn("rate_limit.redis_unavailable_fallback_memory", { error });
+    getMetrics().rateLimitFallback.inc();
     return memoryHit(key, rule.windowSeconds);
   }
 }
@@ -48,6 +50,7 @@ export async function enforceRateLimit(...rules: RateLimitRule[]): Promise<void>
   for (const rule of rules) {
     const count = await hit(rule);
     if (count > rule.limit) {
+      getMetrics().rateLimited.inc({ rule: rateLimitRuleName(rule.key) });
       throw new AppError("RATE_LIMITED", "Demasiados pedidos. Aguarde alguns instantes e tente novamente.");
     }
   }

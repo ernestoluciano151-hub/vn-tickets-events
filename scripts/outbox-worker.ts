@@ -5,64 +5,88 @@
  * Garantia: at-least-once. Os eventos são escritos na outbox na mesma transação do facto de
  * negócio; se o Redis falhar, ficam por publicar e são reenviados. Consumidores devem ser
  * idempotentes. Executar UMA instância (ver ADR-0006).
+ *
+ * Monitorização (ADR-0015): heartbeat e contadores no Redis (lidos pela app em
+ * `/api/health/ready` e `/api/internal/metrics`), ficheiro de heartbeat local para o healthcheck
+ * do contentor e logs JSON com o `requestId` do pedido que originou cada evento.
  */
+import { writeFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { Redis } from "ioredis";
 import { releaseExpiredReservations } from "../src/modules/ticketing/application/reservations";
+import { logger, setLogService } from "../src/shared/infrastructure/logger";
+import { publishOutboxBatch } from "../src/shared/infrastructure/outbox-publisher";
+import {
+  incrementWorkerStats,
+  type WorkerStatName,
+  writeWorkerHeartbeat,
+} from "../src/shared/infrastructure/worker-status";
+
+setLogService("worker");
 
 const db = new PrismaClient();
 const redisUrl = process.env.REDIS_URL;
 if (!redisUrl) throw new Error("REDIS_URL em falta");
 const redis = new Redis(redisUrl, { maxRetriesPerRequest: 1, enableOfflineQueue: false });
-redis.on("error", (e) => log("warn", "redis.error", { message: e.message }));
+redis.on("error", (e) => logger.warn("redis.error", { message: e.message }));
 
 const POLL_MS = 1000;
 const RESERVATION_SWEEP_MS = 60_000;
+const HEARTBEAT_MS = 10_000;
+/** Lido pelo healthcheck do contentor (docker-compose.yml); não depende do Redis. */
+const HEARTBEAT_FILE = process.env.WORKER_HEARTBEAT_FILE ?? "/tmp/outbox-worker.heartbeat";
+const startedAt = Date.now();
 let running = true;
 
-function log(level: string, msg: string, fields: Record<string, unknown> = {}) {
-  console.log(JSON.stringify({ ts: new Date().toISOString(), level, msg, ...fields }));
+/** Contadores acumulados até o Redis os aceitar (não se perdem durante uma falha curta). */
+const pending: Partial<Record<WorkerStatName, number>> = {};
+function count(name: WorkerStatName, by: number) {
+  if (by > 0) pending[name] = (pending[name] ?? 0) + by;
 }
 
-async function publishBatch(): Promise<number> {
-  const batch = await db.outboxEvent.findMany({
-    where: { publishedAt: null, attempts: { lt: 20 } },
-    orderBy: { createdAt: "asc" },
-    take: 100,
-  });
-  let published = 0;
-  for (const evt of batch) {
-    try {
-      await redis.publish(
-        `vn:events:${evt.organizationId ?? "platform"}`,
-        JSON.stringify({ id: evt.id, topic: evt.topic, payload: evt.payload, createdAt: evt.createdAt }),
-      );
-      await db.outboxEvent.update({ where: { id: evt.id }, data: { publishedAt: new Date(), attempts: { increment: 1 } } });
-      published++;
-    } catch (error) {
-      await db.outboxEvent.update({
-        where: { id: evt.id },
-        data: { attempts: { increment: 1 }, lastError: error instanceof Error ? error.message.slice(0, 300) : "erro" },
-      });
-      break; // Redis indisponível: tentar de novo no próximo ciclo
-    }
+async function heartbeat(): Promise<void> {
+  try {
+    writeFileSync(HEARTBEAT_FILE, String(Date.now()));
+  } catch (error) {
+    logger.warn("outbox.heartbeat_file_failed", { error });
   }
-  return published;
+  try {
+    await writeWorkerHeartbeat(redis, { ts: Date.now(), startedAt });
+    const flushing = { ...pending };
+    for (const k of Object.keys(flushing) as WorkerStatName[]) delete pending[k];
+    try {
+      await incrementWorkerStats(redis, flushing);
+    } catch (error) {
+      for (const [k, v] of Object.entries(flushing) as [WorkerStatName, number][]) count(k, v);
+      throw error;
+    }
+  } catch (error) {
+    logger.warn("outbox.heartbeat_failed", { error });
+  }
 }
 
 async function main() {
-  log("info", "outbox.worker_started");
+  logger.info("outbox.worker_started", { pid: process.pid });
   let lastSweep = 0;
+  let lastHeartbeat = 0;
   while (running) {
     try {
-      const n = await publishBatch();
-      if (n > 0) log("info", "outbox.published", { count: n });
+      const result = await publishOutboxBatch(db, redis);
+      count("published", result.published);
+      count("publish_failures", result.failed);
+      count("abandoned", result.abandoned);
+      if (result.published > 0) logger.info("outbox.published", { count: result.published });
       if (Date.now() - lastSweep > RESERVATION_SWEEP_MS) {
         lastSweep = Date.now();
-        await releaseExpiredReservations(db, { limit: 500 });
+        count("reservations_released", await releaseExpiredReservations(db, { limit: 500 }));
       }
     } catch (error) {
-      log("error", "outbox.cycle_failed", { message: error instanceof Error ? error.message : String(error) });
+      count("cycle_failures", 1);
+      logger.error("outbox.cycle_failed", { error });
+    }
+    if (Date.now() - lastHeartbeat >= HEARTBEAT_MS) {
+      lastHeartbeat = Date.now();
+      await heartbeat();
     }
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
@@ -72,7 +96,7 @@ async function main() {
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, () => {
-    log("info", "outbox.worker_stopping", { signal: sig });
+    logger.info("outbox.worker_stopping", { signal: sig });
     running = false;
   });
 }
