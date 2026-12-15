@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { logger } from "@/shared/infrastructure/logger";
+import { getMetrics } from "@/shared/infrastructure/metrics";
 import { releaseOrderHolds } from "./holds";
 
 /**
@@ -41,6 +42,9 @@ export async function releaseExpiredReservations(
       logger.error("reservations.release_failed", { orderId: id, error });
     }
   }
-  if (released > 0) logger.info("reservations.released", { released });
+  if (released > 0) {
+    logger.info("reservations.released", { released });
+    getMetrics().reservationsReleased.inc({}, released);
+  }
   return released;
 }

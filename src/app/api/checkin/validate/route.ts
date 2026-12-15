@@ -5,6 +5,7 @@ import { getQrKeys } from "@/modules/ticketing/infrastructure/keys";
 import { apiHandler } from "@/shared/application/http";
 import { AppError } from "@/shared/domain/errors";
 import { db } from "@/shared/infrastructure/db";
+import { recordCheckinValidation } from "@/shared/infrastructure/metrics";
 import { enforceRateLimit } from "@/shared/infrastructure/rate-limit";
 
 /**
@@ -30,6 +31,7 @@ export const POST = apiHandler("checkin.validate", async (request) => {
     throw new AppError("VALIDATION", "Corpo do pedido inválido.");
   }
   const result = await validateTicket(db, ctx, body, getQrKeys());
+  recordCheckinValidation("online", result.result, (performance.now() - started) / 1000);
   return NextResponse.json(result, {
     headers: {
       "Cache-Control": "no-store",

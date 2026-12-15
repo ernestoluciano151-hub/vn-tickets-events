@@ -23,6 +23,7 @@ import type { ActionState } from "@/shared/application/action-state";
 import { isAppError } from "@/shared/domain/errors";
 import { parseOrThrow } from "@/shared/application/validation";
 import { recordAudit } from "@/shared/infrastructure/audit";
+import { countAuthFailure } from "@/shared/infrastructure/metrics";
 import { db } from "@/shared/infrastructure/db";
 import { enforceRateLimit } from "@/shared/infrastructure/rate-limit";
 import { currentRequestMeta } from "@/shared/infrastructure/request";
@@ -62,6 +63,7 @@ export async function loginAction(_prev: ActionState, form: FormData): Promise<A
       }
     } catch (error) {
       if (isAppError(error) && error.code === "UNAUTHENTICATED") {
+        countAuthFailure("password");
         await recordAudit(db, { action: "auth.login_failed", entityType: "User", requestId, metadata: { reason: "invalid_credentials" } });
       }
       throw error;
@@ -88,6 +90,7 @@ export async function verifyLoginAction(_prev: ActionState, form: FormData): Pro
     try {
       result = await completeLoginChallenge(db, mfaDeps(), token, code);
     } catch (error) {
+      if (isAppError(error) && error.code === "UNAUTHENTICATED") countAuthFailure("mfa");
       // Desafio esgotado ou expirado: limpar o cookie para recomeçar pelo login.
       if (isAppError(error) && /Inicie sessão novamente/.test(error.message)) await clearChallengeCookie();
       throw error;

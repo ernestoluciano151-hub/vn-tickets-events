@@ -27,6 +27,7 @@ function independentSecrets(): Record<string, string> {
     MOCK_PAYMENT_WEBHOOK_SECRET: secret(32),
     ORDER_ACCESS_SECRET: secret(32),
     MFA_ENCRYPTION_KEY: randomBytes(32).toString("base64url"),
+    MONITORING_TOKEN: secret(32),
     SEED_DEMO_PASSWORD: secret(12),
   };
 }
