@@ -1,7 +1,9 @@
 import type { PaymentProvider } from "@prisma/client";
 import { AppError } from "@/shared/domain/errors";
 import type { PaymentGateway } from "../domain/gateway";
+import type { PayoutGateway } from "../domain/payout-gateway";
 import { MockPaymentGateway } from "./mock-gateway";
+import { MockPayoutGateway } from "./mock-payout-gateway";
 
 /**
  * Seleciona o gateway de acordo com PAYMENTS_MODE.
@@ -43,4 +45,10 @@ export function providerFromSlug(slug: string): PaymentProvider | null {
     card: "CARD",
   };
   return map[slug] ?? null;
+}
+
+/** Provider dos levantamentos: só o simulado existe; os modos sandbox/live ficam bloqueados (ADR-0016). */
+export function getPayoutGateway(): PayoutGateway {
+  if (getPaymentsMode() === "mock") return new MockPayoutGateway();
+  throw new AppError("INTEGRATION_DISABLED", "Levantamentos reais não estão disponíveis neste ambiente.");
 }

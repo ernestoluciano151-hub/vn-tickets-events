@@ -1,6 +1,6 @@
 # ADR-0011 — Verificação em dois passos (TOTP) e área de plataforma (super-admin)
 
-**Estado:** aceite · **Data:** 2026-12-03 · Completa o ADR-0002.
+**Estado:** aceite · **Data:** 2026-12-03 · Completa o ADR-0002. A área de plataforma ganhou a decisão dos levantamentos no ADR-0016.
 
 ## Decisão
 

@@ -138,11 +138,13 @@ enum LedgerEntryType {
 
 enum PayoutStatus {
   REQUESTED
+  // Não usado desde o ADR-0016 (a aprovação passa diretamente a PROCESSING); mantido por compatibilidade.
   APPROVED
   PROCESSING
   PAID
   REJECTED
   FAILED
+  CANCELLED
 }
 
 enum DiscountType {
@@ -166,14 +168,15 @@ model Organization {
   createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships Membership[]
-  events      Event[]
-  orders      Order[]
-  gates       Gate[]
-  devices     Device[]
-  ledger      LedgerEntry[]
-  payouts     PayoutRequest[]
-  invitations Invitation[]
+  memberships    Membership[]
+  events         Event[]
+  orders         Order[]
+  gates          Gate[]
+  devices        Device[]
+  ledger         LedgerEntry[]
+  payouts        PayoutRequest[]
+  payoutAccounts PayoutAccount[]
+  invitations    Invitation[]
 
   @@map("organizations")
 }
@@ -188,18 +191,22 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships      Membership[]
-  sessions         Session[]
-  devices          Device[]
-  activeDevices    Device[]          @relation("DeviceActiveOperator")
-  shiftPins        ShiftPin[]        @relation("ShiftPinOperator")
-  issuedPins       ShiftPin[]        @relation("ShiftPinIssuer")
-  deviceShifts     DeviceShift[]
-  mfa              UserMfa?
-  recoveryCodes    MfaRecoveryCode[]
-  challenges       LoginChallenge[]
-  refundsRequested Refund[]          @relation("RefundRequester")
-  refundsDecided   Refund[]          @relation("RefundDecider")
+  memberships          Membership[]
+  sessions             Session[]
+  devices              Device[]
+  activeDevices        Device[]          @relation("DeviceActiveOperator")
+  shiftPins            ShiftPin[]        @relation("ShiftPinOperator")
+  issuedPins           ShiftPin[]        @relation("ShiftPinIssuer")
+  deviceShifts         DeviceShift[]
+  mfa                  UserMfa?
+  recoveryCodes        MfaRecoveryCode[]
+  challenges           LoginChallenge[]
+  refundsRequested     Refund[]          @relation("RefundRequester")
+  refundsDecided       Refund[]          @relation("RefundDecider")
+  payoutsRequested     PayoutRequest[]   @relation("PayoutRequester")
+  payoutsDecided       PayoutRequest[]   @relation("PayoutDecider")
+  payoutsCancelled     PayoutRequest[]   @relation("PayoutCanceller")
+  payoutAccountsEdited PayoutAccount[]   @relation("PayoutAccountEditor")
 
   @@map("users")
 }
@@ -691,20 +698,56 @@ model PayoutRequest {
   organizationId    String       @map("organization_id") @db.Uuid
   amountMinor       BigInt       @map("amount_minor")
   currency          Currency
+  // Titular da conta de destino (cópia da conta de levantamento no momento do pedido).
   destinationLabel  String       @map("destination_label")
-  // IBAN guardado mascarado; o valor completo deverá viver no provider bancário.
+  // IBAN guardado mascarado; o valor completo deverá viver no provider bancário (ADR-0016).
   ibanMasked        String       @map("iban_masked")
   status            PayoutStatus @default(REQUESTED)
   isSimulated       Boolean      @default(true) @map("is_simulated")
+  // Chave enviada pelo formulário: um duplo envio devolve o mesmo pedido.
+  idempotencyKey    String       @unique @map("idempotency_key")
   requestedByUserId String       @map("requested_by_user_id") @db.Uuid
-  approvedByUserId  String?      @map("approved_by_user_id") @db.Uuid
+  // Super-admin da plataforma que aprovou ou recusou.
+  decidedByUserId   String?      @map("decided_by_user_id") @db.Uuid
+  decidedAt         DateTime?    @map("decided_at") @db.Timestamptz(3)
+  rejectionReason   String?      @map("rejection_reason")
+  cancelledByUserId String?      @map("cancelled_by_user_id") @db.Uuid
+  cancelledAt       DateTime?    @map("cancelled_at") @db.Timestamptz(3)
+  providerReference String?      @map("provider_reference")
+  failureReason     String?      @map("failure_reason")
+  attempts          Int          @default(0)
+  paidAt            DateTime?    @map("paid_at") @db.Timestamptz(3)
   createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  requestedBy  User         @relation("PayoutRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  decidedBy    User?        @relation("PayoutDecider", fields: [decidedByUserId], references: [id], onDelete: Restrict)
+  cancelledBy  User?        @relation("PayoutCanceller", fields: [cancelledByUserId], references: [id], onDelete: Restrict)
 
   @@index([organizationId, createdAt])
+  @@index([status, createdAt])
   @@map("payout_requests")
+}
+
+/// Conta bancária de destino dos levantamentos, uma por organização e moeda (ADR-0016).
+model PayoutAccount {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  currency        Currency
+  holderName      String   @map("holder_name")
+  // Só a versão mascarada (ex.: "PT50 •••• 1234"); o IBAN completo nunca é guardado.
+  ibanMasked      String   @map("iban_masked")
+  ibanCountry     String   @map("iban_country")
+  updatedByUserId String   @map("updated_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  updatedBy    User         @relation("PayoutAccountEditor", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, currency])
+  @@map("payout_accounts")
 }
 
 model DiscountCoupon {
