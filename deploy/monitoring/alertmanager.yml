@@ -1,0 +1,33 @@
+# VN TICKETS & EVENTS — Alertmanager (MODELO, ADR-0015). Não aplicado num servidor.
+#
+# De propósito, o recetor por omissão NÃO envia nada para fora: os alertas ficam visíveis na
+# interface do Alertmanager (127.0.0.1:9093, por túnel SSH). Ligar email, SMS, Slack ou outro
+# canal é uma decisão do titular (custo, dados enviados a terceiros) e requer autorização.
+# Quando houver canal aprovado, acrescentar a configuração ao recetor `equipa-operacao`
+# (ex.: email_configs ou webhook_configs) com segredos lidos de ficheiros (`*_file`), nunca neste YAML.
+# Validar com: amtool check-config alertmanager.yml
+
+route:
+  receiver: equipa-operacao
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: equipa-operacao
+      repeat_interval: 1h
+
+receivers:
+  - name: equipa-operacao
+
+inhibit_rules:
+  # Com a app ou o PostgreSQL em baixo, os alertas derivados são ruído.
+  - source_matchers: [alertname=~"VNAppDown|VNPostgresDown"]
+    target_matchers: [severity="warning"]
+  - source_matchers: [alertname="VNOutboxStalledCritical"]
+    target_matchers: [alertname="VNOutboxStalled"]
+  - source_matchers: [alertname="VNCheckinLatencyCritical"]
+    target_matchers: [alertname="VNCheckinLatencyHigh"]
+  - source_matchers: [alertname="VNDiskSpaceCritical"]
+    target_matchers: [alertname="VNDiskSpaceLow"]

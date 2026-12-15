@@ -98,6 +98,12 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    # Logs JSON no stdout (ADR-0015), com rotação local; um agregador pode lê-los daqui.
+    logging: &app-logging
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   # Worker da outbox (publicação de eventos para o dashboard em tempo real).
   worker:
@@ -108,12 +114,21 @@ services:
     command: ["node", "scripts/dist/outbox-worker.cjs"]
     environment:
       NODE_ENV: production
+      LOG_SERVICE: worker
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
     networks: [backend]
+    # O worker escreve um heartbeat local a cada 10 s (ADR-0015); parado há > 60 s → unhealthy.
+    healthcheck:
+      test: ["CMD", "node", "-e", "const t=Number(require('fs').readFileSync('/tmp/outbox-worker.heartbeat','utf8'));process.exit(Date.now()-t<60000?0:1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging: *app-logging
 
   # Migrações one-shot: `docker compose --profile app run --rm migrate` (antes de subir app/worker).
   migrate:

@@ -35,6 +35,8 @@ Ao atualizar um `.env` antigo, `npm run setup:env -- --add-missing` acrescenta a
 
 Para o dashboard do evento atualizar em tempo real, o worker (`npm run worker:outbox`) tem de estar a correr; sem ele, a página atualiza periodicamente.
 
+**Monitorização:** `/api/health/ready` mostra o estado (PostgreSQL, Redis, worker, outbox). Com `MONITORING_TOKEN` no `.env`, `curl -H "Authorization: Bearer <token>" http://localhost:3000/api/internal/metrics` devolve as métricas Prometheus. Os logs saem em JSON com `requestId`, também no worker. Regras de alerta e configuração em `deploy/monitoring/` (ver ADR-0015 e `docs/DEPLOYMENT.md`).
+
 ## Verificações
 
 ```bash
@@ -54,7 +56,7 @@ src/modules/        identity · events · ticketing · payments · checkin
 src/shared/         domínio partilhado, infraestrutura, UI
 prisma/             schema, migrações, seed (só dev)
 scripts/            setup-env, worker da outbox, backup/restauro
-deploy/             init do PostgreSQL, modelo Nginx
+deploy/             init do PostgreSQL, modelo Nginx, monitorização (Prometheus/Alertmanager)
 docs/               auditoria, plano, arquitetura, ADRs, integrações, implantação
 references/         protótipos visuais Stitch (não versionados em zip)
 ```

@@ -15,6 +15,7 @@ import { formValues, toActionError } from "@/shared/application/action-helpers";
 import type { ActionState } from "@/shared/application/action-state";
 import { AppError } from "@/shared/domain/errors";
 import { recordAudit } from "@/shared/infrastructure/audit";
+import { countAuthFailure } from "@/shared/infrastructure/metrics";
 import { db } from "@/shared/infrastructure/db";
 import { enforceRateLimit } from "@/shared/infrastructure/rate-limit";
 import { currentRequestMeta } from "@/shared/infrastructure/request";
@@ -39,6 +40,7 @@ export async function stepUpAction(_prev: ActionState, form: FormData): Promise<
     );
     const method = await verifySecondFactor(db, mfaDeps(), account.userId, String(form.get("code") ?? "").slice(0, 32));
     if (!method) {
+      countAuthFailure("platform_step_up");
       await recordAudit(db, { actorUserId: account.userId, action: "auth.mfa_failed", entityType: "User", entityId: account.userId, requestId, metadata: { context: "platform_step_up" } });
       throw new AppError("UNAUTHENTICATED", "Código inválido ou já utilizado.", { code: "Código inválido ou já utilizado." });
     }

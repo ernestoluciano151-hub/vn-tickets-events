@@ -35,15 +35,65 @@ Copiar `deploy/nginx/vn-tickets.conf`, substituir o domínio, emitir certificado
 
 ## 4. Verificar
 - `curl -fsS https://<domínio>/api/health/live`
-- `curl -fsS http://127.0.0.1:3000/api/health/ready` (na VPS)
+- `curl -fsS http://127.0.0.1:3000/api/health/ready` (na VPS; só `{"status":…}` sem token)
 - Fluxo completo em modo mock: compra → bilhete → check-in.
 
 ## 5. Backups
-- `bash scripts/backup.sh` diário por cron (retenção local 14).
+- `bash scripts/backup.sh` diário por cron (retenção local 14); com `BACKUP_METRICS_DIR` para o alerta de atraso (secção 6).
 - Copiar `backups/` para armazenamento off-site **cifrado**.
 - Drill mensal: `bash scripts/restore.sh <ficheiro> vntickets_restore_check` (cria base nova; nunca sobrescreve).
 
-## 6. Atualizações
+## 6. Monitorização (ADR-0015)
+
+> Modelo — ainda não aplicado num servidor. Nada é enviado para fora: ligar um canal de alertas (email, SMS, …) ou um agregador de logs gerido exige decisão e autorização do titular.
+
+**Token.** `MONITORING_TOKEN` no `.env` (gerado por `npm run setup:env`; num `.env` antigo, `npm run setup:env -- --add-missing`). Sem ele, `/api/internal/metrics` responde 404 e a readiness só mostra o estado agregado. O Prometheus lê o mesmo valor de um ficheiro fora do repositório:
+```bash
+sudo install -d -m 700 /etc/vn-tickets
+# copiar o valor de MONITORING_TOKEN do .env para este ficheiro, sem o mostrar no terminal
+sudo sh -c 'grep "^MONITORING_TOKEN=" /caminho/para/.env | cut -d= -f2- | tr -d "\n" > /etc/vn-tickets/monitoring_token'
+sudo chmod 644 /etc/vn-tickets/monitoring_token   # legível pelo utilizador do contentor prometheus
+```
+
+**Verificar à mão (na VPS):**
+```bash
+TOKEN_FILE=/etc/vn-tickets/monitoring_token
+curl -fsS -H "Authorization: Bearer $(cat $TOKEN_FILE)" http://127.0.0.1:3000/api/health/ready
+curl -fsS -H "Authorization: Bearer $(cat $TOKEN_FILE)" http://127.0.0.1:3000/api/internal/metrics | head
+```
+Pelo domínio público, `/api/internal/` devolve sempre 404 (Nginx).
+
+**Stack Prometheus + Alertmanager + node-exporter:**
+```bash
+sudo install -d -m 755 /var/lib/vn-tickets/metrics
+docker compose -f docker-compose.yml -f deploy/monitoring/compose.monitoring.yml \
+  --profile app --profile monitoring up -d
+```
+Interfaces só em `127.0.0.1` (Prometheus 9090, Alertmanager 9093): aceder por túnel SSH (`ssh -L 9090:127.0.0.1:9090 …`). Antes de usar: rever as versões das imagens e validar com `promtool check config` / `promtool check rules` / `amtool check-config`.
+
+**Backups com métrica:** no cron diário, `BACKUP_METRICS_DIR=/var/lib/vn-tickets/metrics bash scripts/backup.sh`. Sem isto, o alerta `VNBackupMetricMissing` dispara ao fim de 26 h.
+
+**Logs:** JSON por linha no stdout dos contentores `app` e `worker` (`docker compose logs -f app worker`), com rotação local 20 MB × 5. Para seguir um pedido: o Nginx regista `rid=<id>` (ou `requestId` no formato `vn_json`); procurar esse ID nos logs da app e do worker (`docker compose logs app worker | grep <id>`). As respostas das rotas de API trazem o mesmo ID em `x-request-id`.
+
+**O que fazer quando um alerta dispara** (limiares e razões no ADR-0015):
+
+| Alerta | Primeiro passo |
+|---|---|
+| `VNAppDown` | `docker compose ps`; `docker compose logs --tail 200 app`; `/api/health/live` |
+| `VNPostgresDown` | `docker compose ps postgres`; disco cheio? (`df -h`); logs do postgres |
+| `VNRedisDown` | `docker compose ps redis`; memória (`noeviction` recusa escritas quando cheio) |
+| `VNHighServerErrorRate` / `VNUnhandledErrors` | logs da app por `level":"error"`; seguir o `requestId` |
+| `VNWorkerHeartbeatMissing` / `VNOutboxStalled*` | `docker compose ps worker`; logs do worker (`outbox.cycle_failed`, `redis.error`); reiniciar o worker é seguro (at-least-once) |
+| `VNOutboxDeadEvents` | `SELECT id, topic, attempts, last_error FROM outbox_events WHERE published_at IS NULL AND attempts >= 20;` — corrigida a causa, repor `attempts = 0` para voltar a publicar |
+| `VNReservationsNotReleased` | logs do worker (`reservations.release_failed`) |
+| `VNCheckinLatency*` | carga da BD e pool de ligações; em evento, mudar os terminais para modo offline (ADR-0009) |
+| `VNWebhooks*` | logs `webhook.verification_failed` / `webhook.processing_failed`; tabela `webhook_events` |
+| `VNRefunds*` | `/app/reembolsos`; tabela `refunds` (`failure_reason`) |
+| `VNLoginFailuresSpike` / `VNRateLimitingSustained` | `audit_logs` (`auth.login_failed`); IPs no access log do Nginx |
+| `VNDiskSpace*` | `df -h`; backups locais antigos, logs, volumes Docker (`docker system df`) |
+| `VNBackup*` | correr `scripts/backup.sh` à mão e ver o erro; confirmar o cron |
+
+## 7. Atualizações
 ```bash
 git pull
 docker compose --profile app build
