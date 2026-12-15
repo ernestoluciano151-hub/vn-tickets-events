@@ -30,7 +30,13 @@ let counter = 0;
 export async function createOrgWithUser(role: MembershipRole = "ORGANIZER", orgName = "Org Teste"): Promise<AuthContext> {
   counter++;
   const org = await db.organization.create({
-    data: { name: `${orgName} ${counter}`, slug: `org-${counter}-${randomUUID().slice(0, 8)}`, country: "PT", baseCurrency: "EUR" },
+    data: {
+      name: `${orgName} ${counter}`,
+      slug: `org-${counter}-${randomUUID().slice(0, 8)}`,
+      country: "PT",
+      baseCurrency: "EUR",
+      trialEndsAt: new Date(Date.now() + 30 * 86400_000),
+    },
   });
   const user = await db.user.create({
     data: { email: `user${counter}-${randomUUID().slice(0, 6)}@exemplo.test`, name: `Utilizador ${counter}`, passwordHash: "x" },

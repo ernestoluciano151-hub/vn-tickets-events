@@ -29,6 +29,8 @@ No terminal de check-in, **Modo offline → Preparar este terminal** descarrega 
 
 **Carteira:** em **Carteira**, o organizador e o responsável financeiro veem o saldo por moeda, evento a evento, e pedem o levantamento para a conta bancária definida pelo organizador. A receita de cada evento fica disponível 7 dias depois do fim. A plataforma aprova cada levantamento em `/admin/levantamentos`. Em modo simulado nenhum dinheiro é movido (ver ADR-0016).
 
+**Plano & Subscrição:** cada organização começa com 30 dias de período experimental. Em **Plano & Subscrição**, o organizador escolhe o Starter ou o Business Pro (mensal ou anual), muda de plano ou cancela. Sem plano em vigor, a bilheteira pública fecha e não é possível publicar eventos; o check-in dos bilhetes vendidos, os reembolsos e os levantamentos continuam. Em modo simulado nenhum dinheiro é cobrado (ver ADR-0017).
+
 **Segurança da conta:** em `/conta/seguranca` cada utilizador ativa a verificação em dois passos (app autenticadora + códigos de recuperação) e vê as sessões ativas. **Plataforma:** `admin@demo.test` (seed) é super-admin; no primeiro acesso a `/admin` tem de configurar a 2FA. Em produção, o papel atribui-se só por linha de comando: `npm run admin:super -- grant <email>` (ver ADR-0011).
 
 Ao atualizar um `.env` antigo, `npm run setup:env -- --add-missing` acrescenta as chaves novas (ex.: `MFA_ENCRYPTION_KEY`) sem alterar as existentes.

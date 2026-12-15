@@ -1,10 +1,11 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { listOrganizations, ORG_STATUS_FILTERS } from "@/modules/platform/application/admin";
+import { entitlementsFor } from "@/modules/subscriptions/application/subscriptions";
 import { db } from "@/shared/infrastructure/db";
 import { Button, Card, EmptyState, Input, PageHeader, Select } from "@/shared/ui/primitives";
 import { requirePlatform } from "../../platform-session";
-import { OrgStatusPill, STATUS_LABEL } from "../status";
+import { OrgStatusPill, PlanPill, STATUS_LABEL } from "../status";
 
 export const metadata = { title: "Organizações · Plataforma" };
 
@@ -14,6 +15,7 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
   await requirePlatform("/admin/organizacoes");
   const { q, estado } = await searchParams;
   const orgs = await listOrganizations(db, { q, status: estado });
+  const plans = await entitlementsFor(db, orgs.map((o) => o.id));
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Plataforma" title="Organizações" description="Até 200 resultados, mais recentes primeiro." />
@@ -48,7 +50,7 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
                   <th scope="col" className="label-caps px-5 py-3">Organização</th>
                   <th scope="col" className="label-caps px-3 py-3">País</th>
                   <th scope="col" className="label-caps px-3 py-3">Estado</th>
-                  <th scope="col" className="label-caps px-3 py-3">Fim do período experimental</th>
+                  <th scope="col" className="label-caps px-3 py-3">Plano</th>
                   <th scope="col" className="label-caps px-3 py-3 text-right">Membros</th>
                   <th scope="col" className="label-caps px-3 py-3 text-right">Eventos</th>
                   <th scope="col" className="label-caps px-5 py-3">Criada</th>
@@ -63,7 +65,7 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
                     </td>
                     <td className="px-3 py-3">{o.country}</td>
                     <td className="whitespace-nowrap px-3 py-3"><OrgStatusPill status={o.status} /></td>
-                    <td className="px-3 py-3 tabular">{o.status === "TRIAL" && o.trialEndsAt ? date.format(o.trialEndsAt) : "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-3"><PlanPill ent={plans.get(o.id)} /></td>
                     <td className="px-3 py-3 text-right tabular">{o._count.memberships}</td>
                     <td className="px-3 py-3 text-right tabular">{o._count.events}</td>
                     <td className="px-5 py-3 tabular">{date.format(o.createdAt)}</td>

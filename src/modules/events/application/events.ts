@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { type AuthContext, assertCan } from "@/modules/identity/domain/auth-context";
+import { assertCanPublishEvent, entitlementsFor } from "@/modules/subscriptions/application/subscriptions";
 import { parseOrThrow } from "@/shared/application/validation";
 import { AppError } from "@/shared/domain/errors";
 import { parseMajorToMinor, MoneyError } from "@/shared/domain/money";
@@ -217,6 +218,9 @@ export async function publishEvent(db: PrismaClient, ctx: AuthContext, eventId: 
   if (onSale === 0) throw new AppError("VALIDATION", "Coloque pelo menos um lote à venda antes de publicar.");
   if (event.endsAt <= new Date()) throw new AppError("VALIDATION", "Não é possível publicar um evento que já terminou.");
   await db.$transaction(async (tx) => {
+    // Plano em vigor e limite de eventos em simultâneo (ADR-0017); o lock serializa publicações concorrentes.
+    await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${ctx.organizationId}::uuid FOR UPDATE`;
+    await assertCanPublishEvent(tx, ctx.organizationId);
     const { count } = await tx.event.updateMany({
       where: { id: event.id, status: "DRAFT" },
       data: { status: "PUBLISHED", publishedAt: new Date() },
@@ -248,7 +252,7 @@ export async function createGate(db: PrismaClient, ctx: AuthContext, eventId: st
 
 /** Eventos publicados para o portal público (sem dados internos). */
 export async function listPublishedEvents(db: DbClient, take = 24) {
-  return db.event.findMany({
+  const events = await db.event.findMany({
     where: { status: "PUBLISHED", endsAt: { gt: new Date() } },
     orderBy: { startsAt: "asc" },
     take: Math.min(take, 50),
@@ -263,6 +267,7 @@ export async function listPublishedEvents(db: DbClient, take = 24) {
       startsAt: true,
       endsAt: true,
       currency: true,
+      organizationId: true,
       organization: { select: { name: true } },
       batches: {
         where: { status: "ON_SALE" },
@@ -270,6 +275,9 @@ export async function listPublishedEvents(db: DbClient, take = 24) {
       },
     },
   });
+  // Só eventos de organizações com plano em vigor (ADR-0017): as outras têm o checkout fechado.
+  const plans = await entitlementsFor(db, [...new Set(events.map((e) => e.organizationId))]);
+  return events.filter((e) => plans.get(e.organizationId)?.canSell);
 }
 
 export async function getPublishedEventBySlug(db: DbClient, slug: string) {

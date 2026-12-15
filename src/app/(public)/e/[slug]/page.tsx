@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { getPublishedEventBySlug } from "@/modules/events/application/events";
+import { loadEntitlement } from "@/modules/subscriptions/application/subscriptions";
 import { formatDateRange } from "@/shared/domain/time";
 import { db } from "@/shared/infrastructure/db";
 import { EmptyState } from "@/shared/ui/primitives";
@@ -34,6 +35,8 @@ export default async function EventPage({ params }: Props) {
       onSale: b.status === "ON_SALE" && (!b.salesStartAt || b.salesStartAt <= now),
     }));
   const ended = event.endsAt <= now;
+  // Organização sem plano em vigor (ADR-0017): o checkout recusa; o comprador não vê o motivo interno.
+  const salesOpen = (await loadEntitlement(db, event.organizationId, now)).canSell;
 
   return (
     <>
@@ -76,6 +79,8 @@ export default async function EventPage({ params }: Props) {
         </div>
         {ended ? (
           <EmptyState title="Este evento já terminou" description="As vendas estão encerradas." />
+        ) : !salesOpen ? (
+          <EmptyState title="Vendas temporariamente fechadas" description="Os bilhetes deste evento não estão à venda neste momento. Volte mais tarde ou contacte o organizador." />
         ) : batches.length === 0 ? (
           <EmptyState title="Sem bilhetes disponíveis" description="O organizador ainda não abriu lotes para venda." />
         ) : (

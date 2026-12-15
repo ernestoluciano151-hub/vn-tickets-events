@@ -12,7 +12,7 @@ Atualizado: 2026-12-15.
 | Geração de `.env` com segredos aleatórios | done | `npm run setup:env` — recusa sobrescrever, nunca imprime |
 | Prisma schema + migrações + constraints SQL | done | CHECK, índices únicos parciais, trigger append-only no ledger |
 | Logger JSON com redação de segredos | done | |
-| Lint, typecheck, testes (Vitest unit + integração) | done | 214 testes |
+| Lint, typecheck, testes (Vitest unit + integração) | done | 244 testes |
 | Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
 | Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
 | Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
@@ -61,7 +61,7 @@ Atualizado: 2026-12-15.
 | Multicaixa Express / referência (AO) | blocked | Requer contrato, documentação oficial e credenciais sandbox |
 | MB WAY / Multibanco / cartão (PT) | blocked | Idem — ver `SERVICE_LANDSCAPE.md` |
 | Faturação certificada (AGT / AT) | blocked | Requer software/fornecedor certificado; **não** declarar conformidade |
-| Subscrições SaaS (planos) | todo | Ref. `planos_subscri_o_saas_per_odo_trial` |
+| Subscrições SaaS (planos) | done | ADR-0017 — Starter e Business Pro (mensal/anual = 10 mensalidades; Enterprise sob proposta), catálogo no código; sem plano em vigor (experimental terminado, subscrição terminada, suspensão) o checkout e a publicação fecham e o evento sai da listagem, mas check-in, reembolsos e levantamentos continuam; limites no servidor (eventos publicados em simultâneo, equipa de portaria); subscrever durante o experimental não o encurta; subida imediata com rateio, descida/ciclo na renovação, cancelamento no fim do período; renovação pelo worker com 7 dias de tolerância. Cobrança só simulada; cobranças não são faturas (VN INVOICE). Preços em kwanzas provisórios |
 
 ## Fase 4 — Produção
 

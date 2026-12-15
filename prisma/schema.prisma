@@ -147,6 +147,36 @@ enum PayoutStatus {
   CANCELLED
 }
 
+// Subscrições SaaS (ADR-0017). Enterprise é por contrato e ainda não tem valor aqui.
+enum SubscriptionPlan {
+  STARTER
+  BUSINESS
+}
+
+enum BillingInterval {
+  MONTHLY
+  ANNUAL
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  // Renovação falhada: o plano continua durante a tolerância (7 dias) enquanto se tenta cobrar.
+  PAST_DUE
+  ENDED
+}
+
+enum SubscriptionChargeKind {
+  INITIAL
+  UPGRADE
+  RENEWAL
+}
+
+enum SubscriptionChargeStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
 enum DiscountType {
   PERCENTAGE
   FIXED_AMOUNT
@@ -168,15 +198,17 @@ model Organization {
   createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships    Membership[]
-  events         Event[]
-  orders         Order[]
-  gates          Gate[]
-  devices        Device[]
-  ledger         LedgerEntry[]
-  payouts        PayoutRequest[]
-  payoutAccounts PayoutAccount[]
-  invitations    Invitation[]
+  memberships         Membership[]
+  events              Event[]
+  orders              Order[]
+  gates               Gate[]
+  devices             Device[]
+  ledger              LedgerEntry[]
+  payouts             PayoutRequest[]
+  payoutAccounts      PayoutAccount[]
+  invitations         Invitation[]
+  subscription        Subscription?
+  subscriptionCharges SubscriptionCharge[]
 
   @@map("organizations")
 }
@@ -194,19 +226,20 @@ model User {
   memberships          Membership[]
   sessions             Session[]
   devices              Device[]
-  activeDevices        Device[]          @relation("DeviceActiveOperator")
-  shiftPins            ShiftPin[]        @relation("ShiftPinOperator")
-  issuedPins           ShiftPin[]        @relation("ShiftPinIssuer")
+  activeDevices        Device[]             @relation("DeviceActiveOperator")
+  shiftPins            ShiftPin[]           @relation("ShiftPinOperator")
+  issuedPins           ShiftPin[]           @relation("ShiftPinIssuer")
   deviceShifts         DeviceShift[]
   mfa                  UserMfa?
   recoveryCodes        MfaRecoveryCode[]
   challenges           LoginChallenge[]
-  refundsRequested     Refund[]          @relation("RefundRequester")
-  refundsDecided       Refund[]          @relation("RefundDecider")
-  payoutsRequested     PayoutRequest[]   @relation("PayoutRequester")
-  payoutsDecided       PayoutRequest[]   @relation("PayoutDecider")
-  payoutsCancelled     PayoutRequest[]   @relation("PayoutCanceller")
-  payoutAccountsEdited PayoutAccount[]   @relation("PayoutAccountEditor")
+  refundsRequested     Refund[]             @relation("RefundRequester")
+  refundsDecided       Refund[]             @relation("RefundDecider")
+  payoutsRequested     PayoutRequest[]      @relation("PayoutRequester")
+  payoutsDecided       PayoutRequest[]      @relation("PayoutDecider")
+  payoutsCancelled     PayoutRequest[]      @relation("PayoutCanceller")
+  payoutAccountsEdited PayoutAccount[]      @relation("PayoutAccountEditor")
+  subscriptionCharges  SubscriptionCharge[] @relation("SubscriptionChargeRequester")
 
   @@map("users")
 }
@@ -748,6 +781,64 @@ model PayoutAccount {
 
   @@unique([organizationId, currency])
   @@map("payout_accounts")
+}
+
+/// Plano da organização (ADR-0017). Uma linha por organização; o histórico fica nas cobranças e na auditoria.
+model Subscription {
+  id                   String             @id @default(uuid()) @db.Uuid
+  organizationId       String             @unique @map("organization_id") @db.Uuid
+  plan                 SubscriptionPlan
+  interval             BillingInterval
+  currency             Currency
+  /// Preço do período atual (o preço de tabela pode mudar; aplica-se na renovação seguinte).
+  priceMinor           BigInt             @map("price_minor")
+  status               SubscriptionStatus
+  currentPeriodStart   DateTime           @map("current_period_start") @db.Timestamptz(3)
+  currentPeriodEnd     DateTime           @map("current_period_end") @db.Timestamptz(3)
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  /// Mudança marcada para a próxima renovação (descida de plano ou mudança de ciclo).
+  scheduledPlan        SubscriptionPlan?  @map("scheduled_plan")
+  scheduledInterval    BillingInterval?   @map("scheduled_interval")
+  renewalFailures      Int                @default(0) @map("renewal_failures")
+  lastRenewalAttemptAt DateTime?          @map("last_renewal_attempt_at") @db.Timestamptz(3)
+  endedAt              DateTime?          @map("ended_at") @db.Timestamptz(3)
+  isSimulated          Boolean            @default(true) @map("is_simulated")
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+/// Cobrança da subscrição. Não é uma fatura: a faturação certificada depende do VN INVOICE.
+model SubscriptionCharge {
+  id                String                   @id @default(uuid()) @db.Uuid
+  organizationId    String                   @map("organization_id") @db.Uuid
+  kind              SubscriptionChargeKind
+  plan              SubscriptionPlan
+  interval          BillingInterval
+  currency          Currency
+  amountMinor       BigInt                   @map("amount_minor")
+  periodStart       DateTime                 @map("period_start") @db.Timestamptz(3)
+  periodEnd         DateTime                 @map("period_end") @db.Timestamptz(3)
+  status            SubscriptionChargeStatus @default(PENDING)
+  idempotencyKey    String                   @unique @map("idempotency_key")
+  providerReference String?                  @map("provider_reference")
+  failureReason     String?                  @map("failure_reason")
+  /// Nulo nas renovações automáticas.
+  requestedByUserId String?                  @map("requested_by_user_id") @db.Uuid
+  paidAt            DateTime?                @map("paid_at") @db.Timestamptz(3)
+  isSimulated       Boolean                  @default(true) @map("is_simulated")
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  requestedBy  User?        @relation("SubscriptionChargeRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt])
+  @@map("subscription_charges")
 }
 
 model DiscountCoupon {

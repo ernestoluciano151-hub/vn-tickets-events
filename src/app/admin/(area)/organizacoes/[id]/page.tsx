@@ -2,11 +2,15 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrganizationSummary } from "@/modules/platform/application/admin";
+import { entitlementsFor } from "@/modules/subscriptions/application/subscriptions";
+import { PLANS, type PlanCode } from "@/modules/subscriptions/domain/plans";
+import { fmtMoney } from "@/shared/ui/format";
+import type { CurrencyCode } from "@/shared/domain/money";
 import { db } from "@/shared/infrastructure/db";
 import { Card, CardHeader, PageHeader, StatusPill } from "@/shared/ui/primitives";
 import { ExtendTrialForm, ReactivateOrgForm, SuspendOrgForm } from "../../../forms";
 import { requirePlatform } from "../../../platform-session";
-import { AUDIT_LABELS, OrgStatusPill } from "../../status";
+import { AUDIT_LABELS, OrgStatusPill, PlanPill } from "../../status";
 
 export const metadata = { title: "Organização · Plataforma" };
 
@@ -19,6 +23,8 @@ export default async function OrganizationDetailPage({ params }: { params: Promi
   const summary = await getOrganizationSummary(db, id);
   if (!summary) notFound();
   const { org, organizers, history } = summary;
+  const ent = (await entitlementsFor(db, [org.id])).get(org.id);
+  const sub = org.subscription;
 
   return (
     <div className="space-y-6">
@@ -37,6 +43,20 @@ export default async function OrganizationDetailPage({ params }: { params: Promi
             <dd className="font-semibold">{date.format(org.createdAt)}</dd>
             <dt className="text-on-surface-variant">Fim do período experimental</dt>
             <dd className="font-semibold">{org.trialEndsAt ? date.format(org.trialEndsAt) : "—"}</dd>
+            <dt className="text-on-surface-variant">Plano</dt>
+            <dd><PlanPill ent={ent} /></dd>
+            {sub && sub.status !== "ENDED" && (
+              <>
+                <dt className="text-on-surface-variant">Subscrição</dt>
+                <dd className="font-semibold">
+                  {PLANS[sub.plan as PlanCode].name} {sub.interval === "ANNUAL" ? "anual" : "mensal"} · {fmtMoney(sub.priceMinor, sub.currency as CurrencyCode)}
+                  <span className="block text-xs font-normal text-muted">
+                    {sub.cancelAtPeriodEnd ? "Termina" : "Renova"} a {date.format(sub.currentPeriodEnd)}
+                    {sub.isSimulated ? " · simulada" : ""}
+                  </span>
+                </dd>
+              </>
+            )}
             <dt className="text-on-surface-variant">Membros · eventos · pedidos</dt>
             <dd className="font-semibold tabular">{org._count.memberships} · {org._count.events} · {org._count.orders}</dd>
           </dl>

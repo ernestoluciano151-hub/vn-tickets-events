@@ -110,6 +110,9 @@ export async function getOrganizationSummary(db: DbClient, organizationId: strin
       status: true,
       trialEndsAt: true,
       createdAt: true,
+      subscription: {
+        select: { plan: true, interval: true, status: true, priceMinor: true, currency: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, isSimulated: true },
+      },
       _count: { select: { memberships: true, events: true, orders: true } },
     },
   });

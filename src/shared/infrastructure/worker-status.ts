@@ -26,7 +26,15 @@ export interface WorkerHeartbeat {
   startedAt: number;
 }
 
-export type WorkerStatName = "published" | "publish_failures" | "abandoned" | "cycle_failures" | "reservations_released";
+export type WorkerStatName =
+  | "published"
+  | "publish_failures"
+  | "abandoned"
+  | "cycle_failures"
+  | "reservations_released"
+  | "subscriptions_renewed"
+  | "subscription_renewal_failures"
+  | "subscriptions_ended";
 
 export interface WorkerStatus {
   heartbeat: WorkerHeartbeat | null;
