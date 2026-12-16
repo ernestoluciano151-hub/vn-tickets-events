@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { assertOrganizationCanSell } from "@/modules/subscriptions/application/subscriptions";
 import { z } from "zod";
 import { parseOrThrow } from "@/shared/application/validation";
 import { AppError } from "@/shared/domain/errors";
@@ -82,6 +83,8 @@ export async function startCheckout(db: PrismaClient, raw: unknown, deps: Checko
 
   const event = await db.event.findFirst({ where: { slug: input.eventSlug, status: "PUBLISHED" } });
   if (!event || event.endsAt <= now) throw new AppError("NOT_FOUND", "Evento indisponível para venda.");
+  // Sem plano em vigor (experimental terminado, subscrição terminada ou suspensão): vendas fechadas (ADR-0017).
+  await assertOrganizationCanSell(db, event.organizationId, now);
 
   // Liberta reservas expiradas deste evento antes de reservar (best-effort).
   await releaseExpiredReservations(db, { eventId: event.id, limit: 50, now });

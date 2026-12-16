@@ -57,3 +57,12 @@ A carteira e os levantamentos estão implementados sobre a porta `PayoutGateway.
 - permitir reconciliação com o extrato.
 
 Levantamentos reais exigem o provider contratado, documentação oficial, credenciais e autorização explícita. Em `sandbox` e `live`, `getPayoutGateway()` recusa com `INTEGRATION_DISABLED`.
+
+## Subscrições
+A cobrança das subscrições usa a porta `SubscriptionBillingGateway.charge()` (ADR-0017). Só existe o adaptador simulado (`mock_sub_<chave>`, aceita no momento). Um adaptador real terá de:
+- aceitar a chave de idempotência da cobrança, para que repetir nunca cobre duas vezes;
+- confirmar ou recusar com motivo, e definir o fluxo para meios assíncronos (redirecionamento e webhook);
+- emitir o documento fiscal através do VN INVOICE (as cobranças atuais não são faturas).
+
+Cobranças reais exigem o provider contratado, documentação oficial, credenciais e autorização explícita. Em `sandbox` e `live`, `getSubscriptionBillingGateway()` recusa com `INTEGRATION_DISABLED`.
+

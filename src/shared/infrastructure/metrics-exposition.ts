@@ -32,6 +32,9 @@ const WORKER_COUNTERS: Record<WorkerStatName, string> = {
   abandoned: "Eventos da outbox abandonados por excederem as tentativas.",
   cycle_failures: "Ciclos do worker que falharam com erro inesperado.",
   reservations_released: "Reservas expiradas libertadas pelo worker.",
+  subscriptions_renewed: "Subscrições renovadas com cobrança confirmada (ADR-0017).",
+  subscription_renewal_failures: "Cobranças de renovação recusadas pelo provider.",
+  subscriptions_ended: "Subscrições terminadas (canceladas ou sem pagamento depois da tolerância).",
 };
 
 export async function renderOperationalMetrics(deps: ExpositionDeps): Promise<string> {

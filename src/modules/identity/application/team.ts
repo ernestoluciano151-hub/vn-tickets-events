@@ -5,6 +5,7 @@ import { AppError } from "@/shared/domain/errors";
 import { recordAudit } from "@/shared/infrastructure/audit";
 import { randomToken, sha256Hex } from "@/shared/infrastructure/crypto";
 import { type DbClient, isUniqueViolation } from "@/shared/infrastructure/db";
+import { assertGateTeamCapacity } from "@/modules/subscriptions/application/subscriptions";
 import { type AuthContext, assertCan } from "../domain/auth-context";
 import { GATE_SCOPED_ROLES, ORG_ROLES, type OrgRole } from "../domain/permissions";
 import { hashPassword, verifyPassword } from "../infrastructure/password";
@@ -117,6 +118,10 @@ export async function createInvitation(
         throw new AppError("CONFLICT", "Este email já pertence a um membro da equipa.", {
           email: "Já é membro desta organização.",
         });
+      }
+      // Limite de equipa de portaria do plano (ADR-0017); o convite pendente para o mesmo email é substituído.
+      if (GATE_SCOPED_ROLES.includes(input.role)) {
+        await assertGateTeamCapacity(tx, ctx.organizationId, { excludeInvitationEmail: input.email });
       }
       // Um novo convite substitui o anterior pendente para o mesmo email.
       await tx.invitation.updateMany({
@@ -281,6 +286,9 @@ export async function updateMember(db: PrismaClient, ctx: AuthContext, raw: unkn
     if (membership.role === "ORGANIZER" && input.role !== "ORGANIZER") {
       await assertAnotherActiveOrganizer(tx, ctx.organizationId, membership.id);
     }
+    if (GATE_SCOPED_ROLES.includes(input.role) && !GATE_SCOPED_ROLES.includes(membership.role) && !membership.suspendedAt) {
+      await assertGateTeamCapacity(tx, ctx.organizationId);
+    }
     await tx.membership.update({ where: { id: membership.id }, data: { role: input.role, assignedGateId } });
     await recordAudit(tx, {
       organizationId: ctx.organizationId,
@@ -306,6 +314,9 @@ export async function setMemberSuspended(
     assertNotSelf(ctx, membership.userId, "Não pode suspender a sua própria conta.");
     if (suspended && membership.role === "ORGANIZER") {
       await assertAnotherActiveOrganizer(tx, ctx.organizationId, membership.id);
+    }
+    if (!suspended && membership.suspendedAt && GATE_SCOPED_ROLES.includes(membership.role)) {
+      await assertGateTeamCapacity(tx, ctx.organizationId);
     }
     await tx.membership.update({ where: { id: membership.id }, data: { suspendedAt: suspended ? new Date() : null } });
     if (suspended) {

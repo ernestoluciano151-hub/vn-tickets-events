@@ -37,6 +37,7 @@ Cada módulo tem `domain/` (regras puras, sem I/O), `application/` (casos de uso
 - **PIN de turno:** o terminal partilhado (`/portaria`) usa a credencial do dispositivo; o operador abre turno com um PIN de 6 dígitos guardado como HMAC (subchave da `MFA_ENCRYPTION_KEY`), bloqueado às 5 tentativas por `UPDATE … RETURNING` atómico. `device_shifts` guarda o histórico de turnos e as leituras (online e offline) ficam com o operador de turno (ADR-0013).
 - **Reembolsos:** por bilhete, com o desconto repartido de forma determinística (soma exata ao total). A aprovação anula os bilhetes (`UPDATE … WHERE status = 'VALID'`) e devolve os lugares na mesma transação; o pedido ao provider vai fora da transação com chave de idempotência; o estorno entra no ledger só quando o provider confirma. Um trigger impede reembolsos acima do pago (ADR-0014).
 - **Carteira e levantamentos:** o saldo é derivado do ledger por moeda (sem coluna de saldo). A receita de cada evento fica retida até 7 dias depois do fim. A organização pede; a plataforma (super-admin com 2FA recente) aprova; a transferência vai fora da transação com chave de idempotência e só a confirmada entra no ledger (`PAYOUT`). Um trigger impede levantamentos acima do saldo; o IBAN só é guardado mascarado (ADR-0016).
+- **Subscrições SaaS:** o estado do plano é calculado (organização + subscrição + hora), não guardado, por isso não depende do worker. Sem plano em vigor, o checkout e a publicação fecham; check-in, reembolsos e levantamentos nunca dependem do plano. Os limites são verificados com a organização bloqueada. A cobrança vai fora da transação com chave de idempotência (uma por confirmar por organização); o worker renova, com 7 dias de tolerância (ADR-0017).
 - **Pagamentos:** o estado "pago" só muda por webhook verificado (assinatura + janela temporal + deduplicação por `(provider, externalEventId)`), nunca pelo redirect do browser. Valor e moeda são comparados com o pedido; divergências → `PAYMENT_REVIEW`.
 - **Ledger:** append-only (trigger SQL bloqueia `UPDATE`/`DELETE`), chave única `(type, referenceType, referenceId)` para idempotência.
 - **Outbox:** factos de negócio e eventos de domínio na mesma transação; o worker publica no Redis (at-least-once).
@@ -67,4 +68,4 @@ CSP com nonce por pedido (`src/proxy.ts`), HSTS em produção, `X-Frame-Options:
 
 ## Decisões
 
-Ver `docs/decisions/` (ADR-0001 a ADR-0016).
+Ver `docs/decisions/` (ADR-0001 a ADR-0017).

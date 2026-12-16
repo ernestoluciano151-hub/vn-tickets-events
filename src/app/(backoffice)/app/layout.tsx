@@ -17,6 +17,7 @@ export default async function BackofficeLayout({ children }: { children: React.R
     { href: "/app/checkin/turnos", label: "PINs de turno", icon: "key", show: can(ctx, "gate.manage") },
     { href: "/app/reembolsos", label: "Reembolsos", icon: "refund", show: can(ctx, "finance.refund") },
     { href: "/app/carteira", label: "Carteira", icon: "wallet", show: can(ctx, "finance.read") },
+    { href: "/app/plano", label: "Plano & Subscrição", icon: "plan", show: can(ctx, "finance.read") },
     { href: "/app/equipa", label: "Equipa & Permissões", icon: "team", show: can(ctx, "member.manage") },
   ].filter((i) => i.show) as NavItem[];
 

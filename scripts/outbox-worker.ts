@@ -1,6 +1,7 @@
 /**
  * Worker da outbox: publica eventos de domínio (checkin.accepted, order.paid) no Redis Pub/Sub
- * (`vn:events:<organizationId>`) e liberta reservas expiradas periodicamente.
+ * (`vn:events:<organizationId>`), liberta reservas expiradas e trata as renovações das subscrições
+ * (ADR-0017) periodicamente.
  *
  * Garantia: at-least-once. Os eventos são escritos na outbox na mesma transação do facto de
  * negócio; se o Redis falhar, ficam por publicar e são reenviados. Consumidores devem ser
@@ -13,6 +14,8 @@
 import { writeFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { Redis } from "ioredis";
+import { processDueSubscriptions } from "../src/modules/subscriptions/application/subscriptions";
+import { getSubscriptionBillingGateway } from "../src/modules/subscriptions/infrastructure/registry";
 import { releaseExpiredReservations } from "../src/modules/ticketing/application/reservations";
 import { logger, setLogService } from "../src/shared/infrastructure/logger";
 import { publishOutboxBatch } from "../src/shared/infrastructure/outbox-publisher";
@@ -32,6 +35,8 @@ redis.on("error", (e) => logger.warn("redis.error", { message: e.message }));
 
 const POLL_MS = 1000;
 const RESERVATION_SWEEP_MS = 60_000;
+/** Renovações, fins de período e cobranças sem resposta (ADR-0017). */
+const SUBSCRIPTION_SWEEP_MS = 5 * 60_000;
 const HEARTBEAT_MS = 10_000;
 /** Lido pelo healthcheck do contentor (docker-compose.yml); não depende do Redis. */
 const HEARTBEAT_FILE = process.env.WORKER_HEARTBEAT_FILE ?? "/tmp/outbox-worker.heartbeat";
@@ -68,6 +73,7 @@ async function heartbeat(): Promise<void> {
 async function main() {
   logger.info("outbox.worker_started", { pid: process.pid });
   let lastSweep = 0;
+  let lastSubscriptionSweep = 0;
   let lastHeartbeat = 0;
   while (running) {
     try {
@@ -79,6 +85,14 @@ async function main() {
       if (Date.now() - lastSweep > RESERVATION_SWEEP_MS) {
         lastSweep = Date.now();
         count("reservations_released", await releaseExpiredReservations(db, { limit: 500 }));
+      }
+      if (Date.now() - lastSubscriptionSweep > SUBSCRIPTION_SWEEP_MS) {
+        lastSubscriptionSweep = Date.now();
+        const subs = await processDueSubscriptions(db, getSubscriptionBillingGateway);
+        count("subscriptions_renewed", subs.renewed);
+        count("subscription_renewal_failures", subs.failed);
+        count("subscriptions_ended", subs.ended);
+        if (subs.renewed + subs.failed + subs.ended + subs.verified > 0) logger.info("subscriptions.processed", subs);
       }
     } catch (error) {
       count("cycle_failures", 1);
