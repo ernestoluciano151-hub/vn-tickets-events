@@ -1,4 +1,5 @@
 import type { Payment, PrismaClient } from "@prisma/client";
+import { queueOrderTicketsEmail } from "@/modules/notifications/application/emails";
 import { AppError } from "@/shared/domain/errors";
 import { enqueueOutbox, recordAudit } from "@/shared/infrastructure/audit";
 import type { Tx } from "@/shared/infrastructure/db";
@@ -154,6 +155,7 @@ export async function applyPaymentEvent(
       topic: "order.paid",
       payload: { orderId: payment.orderId, eventId: payment.order.eventId, tickets: issued },
     });
+    await queueOrderTicketsEmail(tx, payment.orderId);
     return "PAID";
   });
 }

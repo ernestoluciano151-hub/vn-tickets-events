@@ -34,7 +34,10 @@ export type WorkerStatName =
   | "reservations_released"
   | "subscriptions_renewed"
   | "subscription_renewal_failures"
-  | "subscriptions_ended";
+  | "subscriptions_ended"
+  | "emails_sent"
+  | "email_send_failures"
+  | "emails_failed";
 
 export interface WorkerStatus {
   heartbeat: WorkerHeartbeat | null;

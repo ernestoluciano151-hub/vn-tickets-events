@@ -1,7 +1,7 @@
 /**
  * Worker da outbox: publica eventos de domínio (checkin.accepted, order.paid) no Redis Pub/Sub
- * (`vn:events:<organizationId>`), liberta reservas expiradas e trata as renovações das subscrições
- * (ADR-0017) periodicamente.
+ * (`vn:events:<organizationId>`), liberta reservas expiradas, trata as renovações das subscrições
+ * (ADR-0017) e envia os emails da fila (ADR-0018) periodicamente.
  *
  * Garantia: at-least-once. Os eventos são escritos na outbox na mesma transação do facto de
  * negócio; se o Redis falhar, ficam por publicar e são reenviados. Consumidores devem ser
@@ -14,6 +14,8 @@
 import { writeFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { Redis } from "ioredis";
+import { processEmailQueue, queueTrialEndingNotices } from "../src/modules/notifications/application/emails";
+import { getEmailGateway } from "../src/modules/notifications/infrastructure/registry";
 import { processDueSubscriptions } from "../src/modules/subscriptions/application/subscriptions";
 import { getSubscriptionBillingGateway } from "../src/modules/subscriptions/infrastructure/registry";
 import { releaseExpiredReservations } from "../src/modules/ticketing/application/reservations";
@@ -38,6 +40,14 @@ const RESERVATION_SWEEP_MS = 60_000;
 /** Renovações, fins de período e cobranças sem resposta (ADR-0017). */
 const SUBSCRIPTION_SWEEP_MS = 5 * 60_000;
 const HEARTBEAT_MS = 10_000;
+/** Fila de emails (ADR-0018). */
+const EMAIL_SWEEP_MS = 5_000;
+/** Os links dos emails precisam do URL público e do segredo de onde derivam os tokens. */
+const emailDeps =
+  process.env.APP_URL && process.env.ORDER_ACCESS_SECRET
+    ? { appUrl: process.env.APP_URL, linkSecret: process.env.ORDER_ACCESS_SECRET }
+    : null;
+if (!emailDeps) logger.error("email.worker_disabled", { reason: "APP_URL ou ORDER_ACCESS_SECRET em falta" });
 /** Lido pelo healthcheck do contentor (docker-compose.yml); não depende do Redis. */
 const HEARTBEAT_FILE = process.env.WORKER_HEARTBEAT_FILE ?? "/tmp/outbox-worker.heartbeat";
 const startedAt = Date.now();
@@ -74,6 +84,7 @@ async function main() {
   logger.info("outbox.worker_started", { pid: process.pid });
   let lastSweep = 0;
   let lastSubscriptionSweep = 0;
+  let lastEmailSweep = 0;
   let lastHeartbeat = 0;
   while (running) {
     try {
@@ -93,6 +104,15 @@ async function main() {
         count("subscription_renewal_failures", subs.failed);
         count("subscriptions_ended", subs.ended);
         if (subs.renewed + subs.failed + subs.ended + subs.verified > 0) logger.info("subscriptions.processed", subs);
+        const notices = await queueTrialEndingNotices(db);
+        if (notices > 0) logger.info("email.trial_notices_queued", { count: notices });
+      }
+      if (emailDeps && Date.now() - lastEmailSweep > EMAIL_SWEEP_MS) {
+        lastEmailSweep = Date.now();
+        const emails = await processEmailQueue(db, getEmailGateway, emailDeps);
+        count("emails_sent", emails.sent);
+        count("email_send_failures", emails.retried);
+        count("emails_failed", emails.failed);
       }
     } catch (error) {
       count("cycle_failures", 1);

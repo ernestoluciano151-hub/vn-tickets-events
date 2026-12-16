@@ -1,13 +1,20 @@
 "use client";
 
-import { KeyRound, Loader2 } from "lucide-react";
+import { KeyRound, Loader2, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
 import { initialActionState } from "@/shared/application/action-state";
 import { Alert, Button, Field, Input, Select } from "@/shared/ui/primitives";
-import { cancelLoginChallengeAction, loginAction, registerAction, verifyLoginAction } from "./actions";
+import {
+  cancelLoginChallengeAction,
+  loginAction,
+  registerAction,
+  requestPasswordResetAction,
+  resetPasswordAction,
+  verifyLoginAction,
+} from "./actions";
 
-export function LoginForm() {
+export function LoginForm({ notice }: { notice?: string }) {
   const [state, action, pending] = useActionState(loginAction, initialActionState);
   const err = state.fieldErrors ?? {};
   return (
@@ -16,6 +23,7 @@ export function LoginForm() {
         <h1 className="text-2xl font-bold">Entrar</h1>
         <p className="mt-1 text-sm text-on-surface-variant">Backoffice de organizadores e equipas de portaria.</p>
       </div>
+      {notice && !state.message && <Alert tone="success">{notice}</Alert>}
       {state.message && <Alert tone="danger">{state.message}</Alert>}
       <Field label="Email" name="email" error={err.email}>
         <Input id="email" name="email" type="email" autoComplete="username" required defaultValue={state.values?.email} invalid={!!err.email} />
@@ -23,6 +31,11 @@ export function LoginForm() {
       <Field label="Password" name="password" error={err.password}>
         <Input id="password" name="password" type="password" autoComplete="current-password" required invalid={!!err.password} />
       </Field>
+      <p className="-mt-2 text-right text-sm">
+        <Link href="/recuperar" className="font-semibold text-brand hover:underline">
+          Esqueceu-se da password?
+        </Link>
+      </p>
       <Button type="submit" className="w-full" disabled={pending}>
         {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Entrar
       </Button>
@@ -119,5 +132,80 @@ export function VerifyLoginForm() {
         </button>
       </form>
     </div>
+  );
+}
+
+export function ForgotPasswordForm({ simulated }: { simulated: boolean }) {
+  const [state, action, pending] = useActionState(requestPasswordResetAction, initialActionState);
+  const err = state.fieldErrors ?? {};
+  if (state.ok) {
+    return (
+      <div className="glass space-y-4 p-6" role="status">
+        <span className="grid h-11 w-11 place-items-center rounded-xl bg-success/10 text-success-ink">
+          <MailCheck className="h-5 w-5" aria-hidden />
+        </span>
+        <h1 className="text-2xl font-bold">Verifique o seu email</h1>
+        <p className="text-sm text-on-surface-variant">{state.message}</p>
+        {simulated && (
+          <Alert tone="warning" title="Modo simulado">
+            Nenhum email é enviado de verdade: a mensagem fica na caixa de correio da plataforma.
+          </Alert>
+        )}
+        <Link href="/entrar" className="block text-center text-sm font-semibold text-brand hover:underline">
+          Voltar ao início de sessão
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <form action={action} className="glass space-y-4 p-6" noValidate>
+      <div>
+        <h1 className="text-2xl font-bold">Recuperar a password</h1>
+        <p className="mt-1 text-sm text-on-surface-variant">
+          Indique o email da conta. Enviamos um link para definir uma nova password.
+        </p>
+      </div>
+      {state.message && <Alert tone="danger">{state.message}</Alert>}
+      <Field label="Email" name="email" error={err.email}>
+        <Input id="email" name="email" type="email" autoComplete="username" required autoFocus defaultValue={state.values?.email} invalid={!!err.email} />
+      </Field>
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Enviar link
+      </Button>
+      <p className="text-center text-sm text-on-surface-variant">
+        Lembrou-se?{" "}
+        <Link href="/entrar" className="font-semibold text-brand hover:underline">
+          Entrar
+        </Link>
+      </p>
+    </form>
+  );
+}
+
+export function ResetPasswordForm({ token, email }: { token: string; email: string }) {
+  const [state, action, pending] = useActionState(resetPasswordAction, initialActionState);
+  const err = state.fieldErrors ?? {};
+  return (
+    <form action={action} className="glass space-y-4 p-6" noValidate>
+      <div>
+        <h1 className="text-2xl font-bold">Nova password</h1>
+        <p className="mt-1 text-sm text-on-surface-variant">
+          Para a conta <span className="font-semibold text-on-surface">{email}</span>. Todas as sessões abertas serão terminadas.
+        </p>
+      </div>
+      {state.message && !err.password && !err.confirm && <Alert tone="danger">{state.message}</Alert>}
+      <input type="hidden" name="token" value={token} />
+      {/* Ajuda os gestores de passwords a associar a nova password à conta certa. */}
+      <input type="text" name="username" value={email} autoComplete="username" readOnly hidden />
+      <Field label="Nova password" name="password" error={err.password} hint="Mínimo 12 caracteres.">
+        <Input id="password" name="password" type="password" autoComplete="new-password" minLength={12} required autoFocus invalid={!!err.password} />
+      </Field>
+      <Field label="Repetir a password" name="confirm" error={err.confirm}>
+        <Input id="confirm" name="confirm" type="password" autoComplete="new-password" minLength={12} required invalid={!!err.confirm} />
+      </Field>
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Guardar password
+      </Button>
+    </form>
   );
 }

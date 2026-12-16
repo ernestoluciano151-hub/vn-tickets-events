@@ -36,6 +36,8 @@ const SNAPSHOT_ROW = {
   refundsFailed: 1,
   refundsStuck: 0,
   reservationsOverdue: 4,
+  emailsOverdue: 2,
+  emailsFailed: 1,
 };
 
 function fakeDb(opts: { down?: boolean; row?: Record<string, number> } = {}): PrismaClient {
@@ -121,6 +123,8 @@ describe("métricas (formato Prometheus)", () => {
     expect(lines).toContain("vn_webhook_events_failed 2");
     expect(lines).toContain("vn_refunds_failed 1");
     expect(lines).toContain("vn_reservations_overdue 4");
+    expect(lines).toContain("vn_emails_pending_overdue 2");
+    expect(lines).toContain("vn_emails_failed 1");
     expect(lines).toContain("vn_worker_up 1");
     expect(lines).toContain("vn_worker_published_total 10");
     expect(lines).toContain("vn_worker_publish_failures_total 2");

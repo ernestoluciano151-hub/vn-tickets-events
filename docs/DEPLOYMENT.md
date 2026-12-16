@@ -86,6 +86,7 @@ Interfaces só em `127.0.0.1` (Prometheus 9090, Alertmanager 9093): aceder por t
 | `VNWorkerHeartbeatMissing` / `VNOutboxStalled*` | `docker compose ps worker`; logs do worker (`outbox.cycle_failed`, `redis.error`); reiniciar o worker é seguro (at-least-once) |
 | `VNOutboxDeadEvents` | `SELECT id, topic, attempts, last_error FROM outbox_events WHERE published_at IS NULL AND attempts >= 20;` — corrigida a causa, repor `attempts = 0` para voltar a publicar |
 | `VNReservationsNotReleased` | logs do worker (`reservations.release_failed`) |
+| `VNEmailsOverdue` / `VNEmailsFailed` | `/admin/emails` (motivo de cada falha); logs do worker (`email.send_failed`, `email.worker_disabled`); `EMAIL_MODE=live` sem fornecedor deixa tudo por enviar. Corrigida a causa, "Voltar a enviar" |
 | `VNCheckinLatency*` | carga da BD e pool de ligações; em evento, mudar os terminais para modo offline (ADR-0009) |
 | `VNWebhooks*` | logs `webhook.verification_failed` / `webhook.processing_failed`; tabela `webhook_events` |
 | `VNRefunds*` | `/app/reembolsos`; tabela `refunds` (`failure_reason`) |

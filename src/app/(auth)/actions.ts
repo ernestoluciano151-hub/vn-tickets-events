@@ -9,6 +9,7 @@ import {
   registerOrganizer,
   registerSchema,
 } from "@/modules/identity/application/auth";
+import { requestPasswordReset, resetPassword } from "@/modules/identity/application/password-reset";
 import { homePathFor } from "@/modules/identity/application/sessions";
 import {
   clearChallengeCookie,
@@ -28,6 +29,7 @@ import { db } from "@/shared/infrastructure/db";
 import { enforceRateLimit } from "@/shared/infrastructure/rate-limit";
 import { currentRequestMeta } from "@/shared/infrastructure/request";
 import { sha256Hex } from "@/shared/infrastructure/crypto";
+import { getEnv } from "@/shared/infrastructure/env";
 
 /** Destino após abrir sessão: backoffice, área de plataforma ou segurança da conta. */
 async function homeAfterLogin(userId: string): Promise<string> {
@@ -141,4 +143,38 @@ export async function registerAction(_prev: ActionState, form: FormData): Promis
 export async function logoutAction(): Promise<void> {
   await endSession();
   redirect("/entrar");
+}
+
+/* ---------------------------------------------------- Recuperação de password (ADR-0018) */
+
+const RESET_SENT =
+  "Se existir uma conta com este email, enviámos um link para definir uma nova password. O link expira em 60 minutos.";
+
+export async function requestPasswordResetAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const values = formValues(form);
+  try {
+    const { ip } = await currentRequestMeta();
+    const email = String(form.get("email") ?? "").trim().toLowerCase().slice(0, 254);
+    await enforceRateLimit(
+      { key: `pwreset:ip:${ip}`, limit: 10, windowSeconds: 15 * 60 },
+      { key: `pwreset:email:${sha256Hex(email)}`, limit: 3, windowSeconds: 60 * 60 },
+    );
+    await requestPasswordReset(db, { email });
+  } catch (error) {
+    return toActionError(error, values);
+  }
+  // A mesma resposta exista ou não a conta.
+  return { ok: true, message: RESET_SENT };
+}
+
+export async function resetPasswordAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  try {
+    const { ip } = await currentRequestMeta();
+    await enforceRateLimit({ key: `pwreset-set:ip:${ip}`, limit: 20, windowSeconds: 15 * 60 });
+    const token = String(form.get("token") ?? "").slice(0, 200);
+    await resetPassword(db, getEnv().ORDER_ACCESS_SECRET, token, { password: form.get("password"), confirm: form.get("confirm") });
+  } catch (error) {
+    return toActionError(error);
+  }
+  redirect("/entrar?recuperada=1");
 }

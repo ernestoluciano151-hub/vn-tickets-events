@@ -320,6 +320,11 @@ describe("cancelar e renovar", () => {
     expect(ended.status).toBe("ENDED");
     const audit = await db.auditLog.findFirstOrThrow({ where: { organizationId: ctx.organizationId, action: "subscription.ended" } });
     expect(audit.metadata).toMatchObject({ reason: "unpaid" });
+
+    // Avisos por email ao organizador (ADR-0018): um por renovação recusada e um pelo fim.
+    const emails = await db.emailMessage.findMany({ where: { organizationId: ctx.organizationId }, orderBy: { createdAt: "asc" } });
+    expect(emails.map((e) => e.template)).toEqual(["SUBSCRIPTION_RENEWAL_FAILED", "SUBSCRIPTION_RENEWAL_FAILED", "SUBSCRIPTION_ENDED"]);
+    expect(new Set(emails.map((e) => e.toEmail))).toEqual(new Set([ctx.userEmail.toLowerCase()]));
   });
 
   it("pagar já a renovação em atraso reativa o plano", async () => {
