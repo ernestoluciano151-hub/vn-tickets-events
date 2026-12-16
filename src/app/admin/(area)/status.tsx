@@ -48,4 +48,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   "auth.mfa_recovery_regenerated": "Códigos de recuperação regenerados",
   "auth.step_up": "Identidade confirmada (plataforma)",
   "auth.sessions_revoked": "Outras sessões terminadas",
+  "auth.password_reset_requested": "Recuperação de password pedida",
+  "auth.password_reset": "Password redefinida por email",
+  "platform.email_viewed": "Conteúdo de email consultado",
+  "platform.email_retried": "Email reenviado",
 };

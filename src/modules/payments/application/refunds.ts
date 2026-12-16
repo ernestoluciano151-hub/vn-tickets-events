@@ -1,4 +1,5 @@
 import type { PaymentProvider, Prisma, PrismaClient, RefundStatus } from "@prisma/client";
+import { queueRefundEmail } from "@/modules/notifications/application/emails";
 import { z } from "zod";
 import { type AuthContext, assertCan } from "@/modules/identity/domain/auth-context";
 import { parseOrThrow } from "@/shared/application/validation";
@@ -512,6 +513,7 @@ export async function rejectRefundRequest(
       topic: "refund.rejected",
       payload: { refundId: refund.id, eventId: refund.eventId },
     });
+    await queueRefundEmail(tx, refund.id, "REJECTED");
   });
 }
 
@@ -658,6 +660,7 @@ async function settleRefund(tx: Tx, refundId: string, providerReference: string 
     topic: "refund.succeeded",
     payload: { refundId: refund.id, eventId: refund.eventId },
   });
+  await queueRefundEmail(tx, refund.id, "SUCCEEDED");
   return "SUCCEEDED";
 }
 

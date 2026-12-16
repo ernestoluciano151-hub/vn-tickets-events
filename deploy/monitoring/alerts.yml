@@ -103,6 +103,21 @@ groups:
           summary: "Reservas expiradas há mais de 5 min por libertar"
           description: "Lugares presos em pedidos por pagar. O varrimento do worker (a cada 60 s) não está a correr ou falha (`reservations.release_failed`)."
 
+      - alert: VNEmailsOverdue
+        expr: vn_emails_pending_overdue > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Emails por enviar há mais de 15 min"
+          description: "Bilhetes, links de recuperação ou avisos não estão a sair. Worker parado, fornecedor indisponível ou EMAIL_MODE=live sem fornecedor (`email.send_failed`). Ver /admin/emails."
+
+      - alert: VNEmailsFailed
+        expr: increase(vn_worker_emails_failed_total[1h]) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: "Mais de 5 emails falhados na última hora"
+          description: "Recusas do fornecedor ou tentativas esgotadas. Ver o motivo em /admin/emails e reenviar depois de corrigir."
+
   - name: vn-checkin
     rules:
       - alert: VNCheckinLatencyHigh

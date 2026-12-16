@@ -31,6 +31,8 @@ No terminal de check-in, **Modo offline → Preparar este terminal** descarrega 
 
 **Plano & Subscrição:** cada organização começa com 30 dias de período experimental. Em **Plano & Subscrição**, o organizador escolhe o Starter ou o Business Pro (mensal ou anual), muda de plano ou cancela. Sem plano em vigor, a bilheteira pública fecha e não é possível publicar eventos; o check-in dos bilhetes vendidos, os reembolsos e os levantamentos continuam. Em modo simulado nenhum dinheiro é cobrado (ver ADR-0017).
 
+**Emails:** os bilhetes seguem por email quando o pagamento é confirmado; também há recuperação de password ("Esqueceu-se da password?") e avisos de reembolsos, fim do experimental, renovação e levantamentos. Ainda não há fornecedor de email: em modo simulado nada sai do servidor e as mensagens ficam na área de plataforma, em **Emails** (ver ADR-0018).
+
 **Segurança da conta:** em `/conta/seguranca` cada utilizador ativa a verificação em dois passos (app autenticadora + códigos de recuperação) e vê as sessões ativas. **Plataforma:** `admin@demo.test` (seed) é super-admin; no primeiro acesso a `/admin` tem de configurar a 2FA. Em produção, o papel atribui-se só por linha de comando: `npm run admin:super -- grant <email>` (ver ADR-0011).
 
 Ao atualizar um `.env` antigo, `npm run setup:env -- --add-missing` acrescenta as chaves novas (ex.: `MFA_ENCRYPTION_KEY`) sem alterar as existentes.

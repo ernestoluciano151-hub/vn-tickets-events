@@ -1,4 +1,5 @@
 import type { Currency, PayoutStatus, Prisma, PrismaClient } from "@prisma/client";
+import { queuePayoutEmail } from "@/modules/notifications/application/emails";
 import { z } from "zod";
 import { type AuthContext, assertCan } from "@/modules/identity/domain/auth-context";
 import { assertPlatformAccess, type PlatformActor } from "@/modules/platform/application/admin";
@@ -501,6 +502,7 @@ export async function rejectPayout(db: PrismaClient, actor: PlatformActor, payou
       metadata: { reason: input.reason, previousStatus: payout.status },
     });
     await enqueueOutbox(tx, { organizationId: payout.organizationId, topic: "payout.rejected", payload: { payoutId: payout.id } });
+    await queuePayoutEmail(tx, payout, "REJECTED");
   });
 }
 
@@ -605,6 +607,7 @@ async function settlePayout(tx: Tx, payoutId: string, providerReference: string)
     metadata: { amountMinor: payout.amountMinor.toString(), currency: payout.currency, simulated: payout.isSimulated },
   });
   await enqueueOutbox(tx, { organizationId: payout.organizationId, topic: "payout.paid", payload: { payoutId: payout.id } });
+  await queuePayoutEmail(tx, payout, "PAID");
 }
 
 /** Contagem para a visão geral da plataforma. */

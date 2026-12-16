@@ -209,6 +209,7 @@ model Organization {
   invitations         Invitation[]
   subscription        Subscription?
   subscriptionCharges SubscriptionCharge[]
+  emailMessages       EmailMessage[]
 
   @@map("organizations")
 }
@@ -240,6 +241,7 @@ model User {
   payoutsCancelled     PayoutRequest[]      @relation("PayoutCanceller")
   payoutAccountsEdited PayoutAccount[]      @relation("PayoutAccountEditor")
   subscriptionCharges  SubscriptionCharge[] @relation("SubscriptionChargeRequester")
+  passwordResets       PasswordReset[]
 
   @@map("users")
 }
@@ -956,4 +958,68 @@ model Invitation {
 
   @@index([organizationId, createdAt])
   @@map("invitations")
+}
+
+/// Emails transacionais (ADR-0018). A tabela é a própria fila: a linha é criada na transação do
+/// facto de negócio e o worker envia-a. Não guarda o corpo nem segredos: guarda o modelo e os
+/// identificadores (`params`); o conteúdo é gerado no momento do envio (os links com token são
+/// derivados por HMAC). Só existe o envio simulado (`is_simulated`).
+enum EmailTemplate {
+  PASSWORD_RESET
+  PASSWORD_CHANGED
+  ORDER_TICKETS
+  REFUND_SUCCEEDED
+  REFUND_REJECTED
+  TRIAL_ENDING
+  SUBSCRIPTION_RENEWAL_FAILED
+  SUBSCRIPTION_ENDED
+  PAYOUT_PAID
+  PAYOUT_REJECTED
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model EmailMessage {
+  id                String        @id @default(uuid()) @db.Uuid
+  organizationId    String?       @map("organization_id") @db.Uuid
+  template          EmailTemplate
+  toEmail           String        @map("to_email") // normalizado em minúsculas
+  subject           String
+  params            Json
+  /// Impede filas duplicadas do mesmo aviso (ex.: `order-tickets:<orderId>`).
+  dedupeKey         String        @unique @map("dedupe_key")
+  status            EmailStatus   @default(PENDING)
+  attempts          Int           @default(0)
+  nextAttemptAt     DateTime      @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastError         String?       @map("last_error")
+  providerMessageId String?       @map("provider_message_id")
+  sentAt            DateTime?     @map("sent_at") @db.Timestamptz(3)
+  isSimulated       Boolean       @default(true) @map("is_simulated")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@index([createdAt])
+  @@map("email_messages")
+}
+
+/// Pedido de recuperação de password (ADR-0018). O token do link é `<id>.<HMAC>`; não é guardado.
+/// Uso único (`used_at`) e validade curta; um pedido novo invalida os anteriores.
+model PasswordReset {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_resets")
 }

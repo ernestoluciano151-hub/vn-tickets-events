@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, SubscriptionChargeKind, SubscriptionChargeStatus } from "@prisma/client";
+import { queueSubscriptionEndedEmail, queueSubscriptionRenewalFailedEmail } from "@/modules/notifications/application/emails";
 import { z } from "zod";
 import { type AuthContext, assertCan, can } from "@/modules/identity/domain/auth-context";
 import { GATE_SCOPED_ROLES } from "@/modules/identity/domain/permissions";
@@ -352,6 +353,7 @@ async function failCharge(tx: Tx, chargeId: string, reason: string): Promise<voi
       data: { status: "PAST_DUE", renewalFailures: { increment: 1 } },
     });
     await enqueueOutbox(tx, { organizationId: charge.organizationId, topic: "subscription.renewal_failed", payload: { chargeId: charge.id } });
+    await queueSubscriptionRenewalFailedEmail(tx, charge);
   }
   await recordAudit(tx, {
     organizationId: charge.organizationId,
@@ -374,6 +376,7 @@ async function endSubscription(tx: Tx, sub: { id: string; organizationId: string
     metadata: { reason: sub.cancelAtPeriodEnd ? "cancelled" : "unpaid", plan: sub.plan },
   });
   await enqueueOutbox(tx, { organizationId: sub.organizationId, topic: "subscription.ended", payload: { subscriptionId: sub.id } });
+  await queueSubscriptionEndedEmail(tx, sub);
 }
 
 /** O período acabou e já não há renovação possível (o worker pode ainda não ter passado). */

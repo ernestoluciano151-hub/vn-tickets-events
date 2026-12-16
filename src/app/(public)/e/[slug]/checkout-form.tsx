@@ -260,7 +260,7 @@ export function CheckoutForm({
           <Field label="Nome completo" name="buyerName" error={err.buyerName}>
             <Input id="buyerName" name="buyerName" autoComplete="name" required defaultValue={state.values?.buyerName} invalid={!!err.buyerName} />
           </Field>
-          <Field label="Email" name="buyerEmail" error={err.buyerEmail} hint="Usado para identificar o pedido.">
+          <Field label="Email" name="buyerEmail" error={err.buyerEmail} hint="Enviamos para aqui o link dos bilhetes.">
             <Input id="buyerEmail" name="buyerEmail" type="email" autoComplete="email" required defaultValue={state.values?.buyerEmail} invalid={!!err.buyerEmail} />
           </Field>
           <Field label="NIF para fatura (opcional)" name="buyerTaxId" error={err.buyerTaxId}>

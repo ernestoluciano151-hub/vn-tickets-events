@@ -25,6 +25,8 @@ const schema = z.object({
   CHECKOUT_RESERVATION_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
   // Token Bearer da monitorização interna (métricas e readiness detalhada — ADR-0015). Opcional.
   MONITORING_TOKEN: z.string().min(32).optional(),
+  // Emails transacionais (ADR-0018): só existe o envio simulado; `live` deixa a fila por enviar.
+  EMAIL_MODE: z.enum(["mock", "live"]).default("mock"),
 });
 
 export type ServerEnv = z.infer<typeof schema>;

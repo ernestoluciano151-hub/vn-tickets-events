@@ -35,6 +35,9 @@ const WORKER_COUNTERS: Record<WorkerStatName, string> = {
   subscriptions_renewed: "Subscrições renovadas com cobrança confirmada (ADR-0017).",
   subscription_renewal_failures: "Cobranças de renovação recusadas pelo provider.",
   subscriptions_ended: "Subscrições terminadas (canceladas ou sem pagamento depois da tolerância).",
+  emails_sent: "Emails aceites pelo fornecedor (ou pelo envio simulado) — ADR-0018.",
+  email_send_failures: "Falhas temporárias no envio de emails (voltam a ser tentados).",
+  emails_failed: "Emails que ficaram FAILED (recusa definitiva, link expirado ou tentativas esgotadas).",
 };
 
 export async function renderOperationalMetrics(deps: ExpositionDeps): Promise<string> {
@@ -70,6 +73,8 @@ export async function renderOperationalMetrics(deps: ExpositionDeps): Promise<st
     g("vn_refunds_failed", "Reembolsos em estado FAILED (precisam de nova tentativa ou decisão).", snap.refundsFailed);
     g("vn_refunds_stuck", "Reembolsos em PROCESSING sem confirmação do provider há mais de 30 minutos.", snap.refundsStuck);
     g("vn_reservations_overdue", "Reservas expiradas há mais de 5 minutos e ainda não libertadas.", snap.reservationsOverdue);
+    g("vn_emails_pending_overdue", "Emails por enviar há mais de 15 minutos (worker parado ou fornecedor indisponível).", snap.emailsOverdue);
+    g("vn_emails_failed", "Emails em estado FAILED (não voltam a ser tentados sozinhos).", snap.emailsFailed);
   }
 
   const ws = worker as WorkerStatus | null;

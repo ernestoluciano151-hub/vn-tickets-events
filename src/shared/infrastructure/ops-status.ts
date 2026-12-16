@@ -23,6 +23,8 @@ export const REFUND_STUCK_MINUTES = 30;
 export const RESERVATION_OVERDUE_MINUTES = 5;
 /** Webhook gravado mas não processado há mais do que isto. */
 export const WEBHOOK_STUCK_MINUTES = 5;
+/** Email PENDING há mais do que isto conta como atrasado (ADR-0018). */
+export const EMAIL_OVERDUE_MINUTES = 15;
 
 export interface Probe {
   ok: boolean;
@@ -72,6 +74,8 @@ export interface OperationalSnapshot {
   refundsFailed: number;
   refundsStuck: number;
   reservationsOverdue: number;
+  emailsOverdue: number;
+  emailsFailed: number;
 }
 
 /** Uma só ida à BD; cada subconsulta usa um índice existente (outbox, webhooks, orders). */
@@ -93,7 +97,10 @@ export async function readOperationalSnapshot(db: PrismaClient, timeoutMs = 2000
           WHERE status = 'PROCESSING' AND updated_at < now() - make_interval(mins => ${REFUND_STUCK_MINUTES}::int)) AS "refundsStuck",
         (SELECT count(*)::int FROM orders
           WHERE status = 'PENDING_PAYMENT'
-            AND reservation_expires_at < now() - make_interval(mins => ${RESERVATION_OVERDUE_MINUTES}::int)) AS "reservationsOverdue"
+            AND reservation_expires_at < now() - make_interval(mins => ${RESERVATION_OVERDUE_MINUTES}::int)) AS "reservationsOverdue",
+        (SELECT count(*)::int FROM email_messages
+          WHERE status = 'PENDING' AND created_at < now() - make_interval(mins => ${EMAIL_OVERDUE_MINUTES}::int)) AS "emailsOverdue",
+        (SELECT count(*)::int FROM email_messages WHERE status = 'FAILED') AS "emailsFailed"
     `,
     timeoutMs,
   );
@@ -108,6 +115,8 @@ export async function readOperationalSnapshot(db: PrismaClient, timeoutMs = 2000
     refundsFailed: num(row?.refundsFailed),
     refundsStuck: num(row?.refundsStuck),
     reservationsOverdue: num(row?.reservationsOverdue),
+    emailsOverdue: num(row?.emailsOverdue),
+    emailsFailed: num(row?.emailsFailed),
   };
 }
 
