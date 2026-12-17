@@ -11,6 +11,7 @@ export const EMAIL_TEMPLATE_LABEL: Record<EmailTemplate, string> = {
   SUBSCRIPTION_ENDED: "Subscrição terminada",
   PAYOUT_PAID: "Levantamento pago",
   PAYOUT_REJECTED: "Levantamento recusado",
+  TEAM_INVITATION: "Convite para a equipa",
 };
 
 export const EMAIL_STATUS_LABEL: Record<EmailStatus, { label: string; tone: "warning" | "success" | "danger" }> = {

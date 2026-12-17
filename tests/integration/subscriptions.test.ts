@@ -17,7 +17,7 @@ import type { SubscriptionBillingGateway, SubscriptionChargeResult } from "@/mod
 import { PAST_DUE_GRACE_MS, RENEWAL_RETRY_MS, upgradeProrationMinor } from "@/modules/subscriptions/domain/plans";
 import { MockSubscriptionBillingGateway } from "@/modules/subscriptions/infrastructure/mock-billing-gateway";
 import { startCheckout } from "@/modules/ticketing/application/checkout";
-import { addMember, checkoutDeps, checkoutInput, createOrgWithUser, createPublishedEvent, db, resetDb } from "../support/factories";
+import { INVITE_DEPS, addMember, checkoutDeps, checkoutInput, createOrgWithUser, createPublishedEvent, db, resetDb } from "../support/factories";
 
 beforeEach(resetDb);
 afterAll(() => db.$disconnect());
@@ -195,7 +195,7 @@ describe("limites do plano", () => {
     const ctx = await createOrgWithUser();
     await activeSub(ctx, "STARTER");
     await addMember(ctx, "GATE_CHIEF");
-    const invite = (email: string, role = "GATE_OPERATOR") => createInvitation(db, ctx, { email, name: "Operador", role });
+    const invite = (email: string, role = "GATE_OPERATOR") => createInvitation(db, ctx, { email, name: "Operador", role }, INVITE_DEPS);
     await invite("op1@exemplo.test");
     await invite("op2@exemplo.test");
     await expect(invite("op3@exemplo.test")).rejects.toMatchObject({ message: expect.stringContaining("3 pessoas na equipa de portaria") });

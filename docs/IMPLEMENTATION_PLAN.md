@@ -12,7 +12,7 @@ Atualizado: 2026-12-15.
 | Geração de `.env` com segredos aleatórios | done | `npm run setup:env` — recusa sobrescrever, nunca imprime |
 | Prisma schema + migrações + constraints SQL | done | CHECK, índices únicos parciais, trigger append-only no ledger |
 | Logger JSON com redação de segredos | done | |
-| Lint, typecheck, testes (Vitest unit + integração) | done | 263 testes |
+| Lint, typecheck, testes (Vitest unit + integração) | done | 268 testes |
 | Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
 | Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
 | Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
@@ -41,7 +41,7 @@ Atualizado: 2026-12-15.
 
 | Item | Estado | Notas |
 |---|---|---|
-| Gestão de equipa de portaria (convites, papéis) | done | ADR-0007 — convites de uso único (link/QR), funções, portaria atribuída imposta no servidor, suspensão, remoção, terminar sessões |
+| Gestão de equipa de portaria (convites, papéis) | done | ADR-0007 e ADR-0019 — convites de uso único por email (simulado), link e QR Code, reenvio, funções, portaria atribuída imposta no servidor, suspensão, remoção, terminar sessões |
 | Emparelhamento de terminais | done | ADR-0009 — credencial por dispositivo (hash), validade até ao fim do evento, revogação em Equipa & Permissões |
 | PIN de turno (troca rápida de operador no mesmo terminal) | done | ADR-0013 — terminal partilhado `/portaria` com a credencial do dispositivo; PIN de 6 dígitos por operador e evento, gerado no servidor e mostrado uma vez, guardado como HMAC com chave fora da BD; bloqueio às 5 tentativas, rate limit por terminal, rotação e revogação; leituras atribuídas ao operador de turno. Trocar de operador exige rede |
 | Super-admin da plataforma (área separada) | done | ADR-0011 — `/admin` com 2FA obrigatória e reconfirmação a cada 60 min; organizações (suspender, reativar, prolongar período experimental) com motivo auditado; auditoria; sem acesso a dados pessoais dos tenants; atribuição só por CLI (`npm run admin:super`) |

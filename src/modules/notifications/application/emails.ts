@@ -1,6 +1,7 @@
 import type { EmailMessage, EmailTemplate, MembershipRole, Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
-import { passwordResetToken } from "@/modules/identity/domain/password-reset-token";
+import { invitationToken, passwordResetToken } from "@/modules/identity/domain/password-reset-token";
+import { ROLE_LABELS } from "@/modules/identity/domain/permissions";
 import { PAST_DUE_GRACE_MS } from "@/modules/subscriptions/domain/plans";
 import { orderAccessToken } from "@/modules/ticketing/application/order-access";
 import { assertPlatformAccess, type PlatformActor } from "@/modules/platform/application/admin";
@@ -115,6 +116,25 @@ export async function queuePasswordChangedEmail(client: DbClient, user: { id: st
     subject: "A sua password foi alterada",
     params: { userId: user.id, at: at.toISOString() },
     dedupeKey: `password-changed:${user.id}:${at.toISOString()}`,
+  });
+}
+
+/**
+ * Convite para a equipa. `resend` cria uma nova mensagem (o organizador pediu outro envio); sem
+ * ele, a chave do convite impede duplicados. O link é derivado do id do convite no envio.
+ */
+export async function queueInvitationEmail(client: DbClient, invitationId: string, resend?: Date): Promise<number> {
+  const inv = await client.invitation.findUniqueOrThrow({
+    where: { id: invitationId },
+    select: { id: true, email: true, organizationId: true, organization: { select: { name: true } } },
+  });
+  return queueEmail(client, {
+    template: "TEAM_INVITATION",
+    toEmail: inv.email,
+    subject: `Convite para a equipa de ${inv.organization.name}`,
+    params: { invitationId: inv.id },
+    dedupeKey: resend ? `team-invitation:${inv.id}:${resend.toISOString()}` : `team-invitation:${inv.id}`,
+    organizationId: inv.organizationId,
   });
 }
 
@@ -247,6 +267,32 @@ export async function renderEmail(db: DbClient, msg: Pick<EmailMessage, "templat
       if (!reset || reset.usedAt || reset.expiresAt <= new Date()) return { skip: "O link expirou ou foi substituído antes do envio." };
       return {
         content: T.passwordResetEmail({ name: reset.user.name, url: url(`/recuperar/${passwordResetToken(deps.linkSecret, reset.id)}`) }),
+      };
+    }
+    case "TEAM_INVITATION": {
+      const inv = await db.invitation.findUnique({
+        where: { id: str(p, "invitationId") },
+        include: {
+          organization: { select: { name: true, status: true, country: true } },
+          assignedGate: { select: { name: true } },
+        },
+      });
+      if (!inv || inv.acceptedAt || inv.revokedAt || inv.expiresAt <= new Date()) {
+        return { skip: "O convite foi aceite, revogado ou expirou antes do envio." };
+      }
+      if (inv.organization.status === "SUSPENDED") return { skip: "A organização está suspensa." };
+      const tz = zoneOf(inv.organization.country);
+      const inviter = await db.user.findUnique({ where: { id: inv.invitedByUserId }, select: { name: true } });
+      return {
+        content: T.teamInvitationEmail({
+          name: inv.name,
+          organization: inv.organization.name,
+          invitedBy: inviter?.name ?? null,
+          role: ROLE_LABELS[inv.role],
+          gate: inv.assignedGate?.name ?? null,
+          expires: `${formatInZone(inv.expiresAt, tz, { dateStyle: "long", timeStyle: "short" })} (hora de ${tz === "Africa/Luanda" ? "Luanda" : "Lisboa"})`,
+          url: url(`/convite/${invitationToken(deps.linkSecret, inv.id)}`),
+        }),
       };
     }
     case "PASSWORD_CHANGED": {
@@ -469,8 +515,8 @@ export async function countEmailsByStatus(db: DbClient): Promise<Record<"PENDING
   return out;
 }
 
-/** Modelos cujo conteúdo dá acesso (link de recuperação, bilhetes): ver o conteúdo fica auditado. */
-const SENSITIVE: EmailTemplate[] = ["PASSWORD_RESET", "ORDER_TICKETS", "REFUND_SUCCEEDED", "REFUND_REJECTED"];
+/** Modelos cujo conteúdo dá acesso (link de recuperação, convite, bilhetes): ver o conteúdo fica auditado. */
+const SENSITIVE: EmailTemplate[] = ["PASSWORD_RESET", "TEAM_INVITATION", "ORDER_TICKETS", "REFUND_SUCCEEDED", "REFUND_REJECTED"];
 
 /**
  * Uma mensagem para a caixa de correio da plataforma. O conteúdo só é gerado quando o envio é

@@ -7,12 +7,15 @@ import { revokeDevice } from "@/modules/checkin/application/offline-devices";
 import {
   createInvitation,
   removeMember,
+  resendInvitationEmail,
   revokeInvitation,
   revokeMemberSessions,
   setMemberSuspended,
   updateMember,
 } from "@/modules/identity/application/team";
 import { requireAuth } from "@/modules/identity/infrastructure/next-session";
+import { emailRenderDeps } from "@/modules/notifications/infrastructure/app-deps";
+import { isEmailSimulated } from "@/modules/notifications/infrastructure/registry";
 import { formValues, toActionError } from "@/shared/application/action-helpers";
 import type { ActionState } from "@/shared/application/action-state";
 import { db } from "@/shared/infrastructure/db";
@@ -27,20 +30,32 @@ export async function inviteMemberAction(_prev: ActionState, form: FormData): Pr
   try {
     const ctx = await requireAuth("member.manage");
     await enforceRateLimit({ key: `invite:user:${ctx.userId}`, limit: 30, windowSeconds: 60 * 60 });
-    const { token, expiresAt } = await createInvitation(db, ctx, {
-      name: form.get("name"),
-      email: form.get("email"),
-      role: form.get("role"),
-      assignedGateId: form.get("assignedGateId"),
-    });
+    const { token, expiresAt } = await createInvitation(
+      db,
+      ctx,
+      {
+        name: form.get("name"),
+        email: form.get("email"),
+        role: form.get("role"),
+        assignedGateId: form.get("assignedGateId"),
+      },
+      { linkSecret: emailRenderDeps().linkSecret },
+    );
     const url = new URL(`/convite/${token}`, getEnv().APP_URL).toString();
     const qrSvg = await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 1 });
     revalidatePath(PATH);
-    // O link só é devolvido nesta resposta: não fica guardado (apenas o hash do token).
+    // O link não fica guardado (só o hash do token); o email volta a derivá-lo no envio (ADR-0019).
     return {
       ok: true,
       message: "Convite criado.",
-      data: { url, qrSvg, expiresAt: expiresAt.toISOString(), name: values.name ?? "" },
+      data: {
+        url,
+        qrSvg,
+        expiresAt: expiresAt.toISOString(),
+        name: values.name ?? "",
+        email: (values.email ?? "").trim().toLowerCase(),
+        simulated: isEmailSimulated() ? "1" : "",
+      },
     };
   } catch (error) {
     return toActionError(error, values);
@@ -100,6 +115,19 @@ export async function revokeInvitationAction(_prev: ActionState, form: FormData)
     await revokeInvitation(db, ctx, uuid.parse(form.get("invitationId")));
     revalidatePath(PATH);
     return { ok: true, message: "Convite revogado." };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function resendInvitationAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  try {
+    const ctx = await requireAuth("member.manage");
+    const invitationId = uuid.parse(form.get("invitationId"));
+    await enforceRateLimit({ key: `invite-resend:${invitationId}`, limit: 5, windowSeconds: 60 * 60 });
+    const { queued } = await resendInvitationEmail(db, ctx, invitationId);
+    revalidatePath(PATH);
+    return { ok: true, message: queued ? "Email reenviado." : "O email já está a ser enviado." };
   } catch (error) {
     return toActionError(error);
   }

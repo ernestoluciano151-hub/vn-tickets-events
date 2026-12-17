@@ -105,6 +105,8 @@ export async function createPublishedEvent(ctx: AuthContext, opts: { quantity?: 
   return { event, batch };
 }
 
+/** Dependências dos convites da equipa (token derivado por HMAC, ADR-0019). */
+export const INVITE_DEPS = { linkSecret: ORDER_SECRET };
 export const checkoutDeps = { gateway, reservationMinutes: 15, orderAccessSecret: ORDER_SECRET };
 
 export function checkoutInput(eventSlug: string, batchId: string, quantity = 1) {

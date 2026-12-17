@@ -6,7 +6,7 @@ import { requireAuth } from "@/modules/identity/infrastructure/next-session";
 import { db } from "@/shared/infrastructure/db";
 import { fmtInt } from "@/shared/ui/format";
 import { CardHeader, EmptyState, PageHeader, StatusPill } from "@/shared/ui/primitives";
-import { type GateOption, InviteMember, MemberActions, RevokeDeviceButton, RevokeInvitationButton } from "./forms";
+import { type GateOption, InviteMember, MemberActions, ResendInvitationButton, RevokeDeviceButton, RevokeInvitationButton } from "./forms";
 
 export const metadata = { title: "Equipa & Permissões" };
 
@@ -20,6 +20,12 @@ function initials(name: string): string {
     .map((p) => p[0]?.toUpperCase())
     .join("");
 }
+
+const INVITE_EMAIL = {
+  PENDING: { label: "Email por enviar", tone: "warning" },
+  SENT: { label: "Email enviado", tone: "success" },
+  FAILED: { label: "Email falhou", tone: "danger" },
+} as const;
 
 export default async function TeamPage() {
   const ctx = await requireAuth("member.manage");
@@ -53,7 +59,7 @@ export default async function TeamPage() {
             description="Crie portarias na página de cada evento para as poder atribuir à equipa."
           />
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {gateOverview.map((g, i) => (
               <li key={g.id} className="glass flex flex-col gap-4 p-5">
                 <div className="flex items-start justify-between gap-3">
@@ -219,8 +225,18 @@ export default async function TeamPage() {
                       <>expira {dateTime.format(inv.expiresAt)}</>
                     )}
                   </p>
+                  {inv.delivery && (
+                    <p className="mt-1">
+                      <StatusPill tone={INVITE_EMAIL[inv.delivery.status].tone}>
+                        {INVITE_EMAIL[inv.delivery.status].label} · {dateTime.format(inv.delivery.at)}
+                      </StatusPill>
+                    </p>
+                  )}
                 </div>
-                <RevokeInvitationButton invitationId={inv.id} name={inv.name} />
+                <div className="flex flex-wrap items-center gap-2">
+                  {!inv.expired && <ResendInvitationButton invitationId={inv.id} />}
+                  <RevokeInvitationButton invitationId={inv.id} name={inv.name} />
+                </div>
               </li>
             ))}
           </ul>
@@ -307,7 +323,7 @@ export default async function TeamPage() {
         <h2 id="security-title" className="mt-1 text-lg font-semibold">
           Regras anti-fraude aplicadas pelo servidor
         </h2>
-        <ul className="mt-4 grid gap-4 md:grid-cols-3">
+        <ul className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
           <li className="glass p-5">
             <ScanLine className="h-6 w-6 text-danger" aria-hidden />
             <h3 className="mt-3 font-semibold">Entrada única por bilhete</h3>
