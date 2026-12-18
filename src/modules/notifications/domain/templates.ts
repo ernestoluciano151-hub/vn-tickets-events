@@ -78,6 +78,28 @@ export function passwordResetEmail(d: { name: string; url: string }): EmailConte
   ]);
 }
 
+export function teamInvitationEmail(d: {
+  name: string;
+  organization: string;
+  invitedBy: string | null;
+  role: string;
+  gate: string | null;
+  expires: string;
+  url: string;
+}): EmailContent {
+  const intro = d.invitedBy
+    ? `${d.invitedBy} enviou-lhe um convite para a equipa de ${d.organization} na VN TICKETS.`
+    : `Recebeu um convite para a equipa de ${d.organization} na VN TICKETS.`;
+  return compose(`Convite para a equipa de ${d.organization}`, `Convite para a equipa de ${d.organization} na VN TICKETS.`, [
+    { p: `Olá ${d.name},` },
+    { p: intro },
+    { rows: [["Função", d.role], ...(d.gate ? ([["Portaria", d.gate]] as [string, string][]) : []), ["Válido até", d.expires]] },
+    { button: { label: "Aceitar convite", url: d.url } },
+    { p: "O link funciona uma vez. Ao aceitar, define a sua própria password (ou entra com a conta que já tem)." },
+    { note: "Se não esperava este convite, ignore este email: sem aceitar, não é criada nenhuma conta." },
+  ]);
+}
+
 export function passwordChangedEmail(d: { name: string; when: string; loginUrl: string }): EmailContent {
   return compose("A sua password foi alterada", "A password da sua conta foi alterada.", [
     { p: `Olá ${d.name},` },

@@ -1,20 +1,24 @@
-import type { MembershipRole, Prisma, PrismaClient } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import type { EmailStatus, MembershipRole, Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { parseOrThrow } from "@/shared/application/validation";
 import { AppError } from "@/shared/domain/errors";
 import { recordAudit } from "@/shared/infrastructure/audit";
-import { randomToken, sha256Hex } from "@/shared/infrastructure/crypto";
+import { sha256Hex } from "@/shared/infrastructure/crypto";
 import { type DbClient, isUniqueViolation } from "@/shared/infrastructure/db";
+import { queueInvitationEmail } from "@/modules/notifications/application/emails";
 import { assertGateTeamCapacity } from "@/modules/subscriptions/application/subscriptions";
 import { type AuthContext, assertCan } from "../domain/auth-context";
+import { invitationToken } from "../domain/password-reset-token";
 import { GATE_SCOPED_ROLES, ORG_ROLES, type OrgRole } from "../domain/permissions";
 import { hashPassword, verifyPassword } from "../infrastructure/password";
 
 /**
  * Gestão da equipa da organização (membros, papéis, portaria atribuída, convites).
  *
- * Sem fornecedor de email aprovado, os convites são links de uso único que o organizador
- * partilha manualmente. Só o hash do token é guardado. Todas as mutações da equipa são
+ * Os convites são links de uso único: seguem por email (ADR-0018) e o organizador também os pode
+ * partilhar à mão (QR ou link). Só o hash do token é guardado; o token é derivado por HMAC do id
+ * do convite, para o email o poder gerar no envio sem o guardar. Todas as mutações da equipa são
  * serializadas por organização (`SELECT … FOR UPDATE` na organização) para que a regra
  * "pelo menos um organizador ativo" não possa ser violada por pedidos concorrentes.
  */
@@ -100,12 +104,14 @@ export async function createInvitation(
   db: PrismaClient,
   ctx: AuthContext,
   raw: unknown,
+  deps: { linkSecret: string },
 ): Promise<{ invitationId: string; token: string; expiresAt: Date }> {
   assertCan(ctx, "member.manage");
   const input = parseOrThrow(inviteSchema, raw);
   const assignedGateId = await resolveAssignedGate(db, ctx, input.role, input.assignedGateId);
 
-  const token = randomToken(32);
+  const invitationId = randomUUID();
+  const token = invitationToken(deps.linkSecret, invitationId);
   const expiresAt = new Date(Date.now() + INVITATION_TTL_HOURS * 3600_000);
   try {
     return await db.$transaction(async (tx) => {
@@ -130,6 +136,7 @@ export async function createInvitation(
       });
       const invitation = await tx.invitation.create({
         data: {
+          id: invitationId,
           organizationId: ctx.organizationId,
           email: input.email,
           name: input.name,
@@ -148,12 +155,55 @@ export async function createInvitation(
         entityId: invitation.id,
         metadata: { role: input.role, assignedGateId },
       });
+      await queueInvitationEmail(tx, invitation.id);
       return { invitationId: invitation.id, token, expiresAt };
     });
   } catch (error) {
     if (isUniqueViolation(error)) throw new AppError("CONFLICT", "Já existe um convite pendente para este email.");
     throw error;
   }
+}
+
+/**
+ * Volta a enviar o email de um convite pendente (o link é o mesmo: é derivado do id). Se já houver
+ * um envio por fazer, não acrescenta outro.
+ */
+export async function resendInvitationEmail(
+  db: PrismaClient,
+  ctx: AuthContext,
+  invitationId: string,
+): Promise<{ queued: boolean }> {
+  assertCan(ctx, "member.manage");
+  if (!z.uuid().safeParse(invitationId).success) throw new AppError("NOT_FOUND", "Convite não encontrado.");
+  return db.$transaction(async (tx) => {
+    await lockOrganization(tx, ctx.organizationId);
+    const inv = await tx.invitation.findFirst({
+      where: { id: invitationId, organizationId: ctx.organizationId, acceptedAt: null, revokedAt: null },
+      select: { id: true, expiresAt: true },
+    });
+    if (!inv) throw new AppError("NOT_FOUND", "Convite não encontrado ou já utilizado.");
+    if (inv.expiresAt <= new Date()) {
+      throw new AppError("CONFLICT", "Este convite expirou. Revogue-o e crie um novo.");
+    }
+    const waiting = await tx.emailMessage.count({
+      where: {
+        organizationId: ctx.organizationId,
+        template: "TEAM_INVITATION",
+        status: "PENDING",
+        params: { path: ["invitationId"], equals: inv.id },
+      },
+    });
+    if (waiting > 0) return { queued: false };
+    await queueInvitationEmail(tx, inv.id, new Date());
+    await recordAudit(tx, {
+      organizationId: ctx.organizationId,
+      actorUserId: ctx.userId,
+      action: "member.invitation_resent",
+      entityType: "Invitation",
+      entityId: inv.id,
+    });
+    return { queued: true };
+  });
 }
 
 export async function revokeInvitation(db: PrismaClient, ctx: AuthContext, invitationId: string): Promise<void> {
@@ -396,6 +446,8 @@ export interface PendingInvitationRow {
   gateName: string | null;
   expiresAt: Date;
   expired: boolean;
+  /** Último email do convite (null: criado antes dos convites por email). */
+  delivery: { status: EmailStatus; at: Date } | null;
 }
 
 export async function listTeam(
@@ -423,6 +475,24 @@ export async function listTeam(
       take: 100,
     }),
   ]);
+
+  const inviteEmails = invitations.length
+    ? await db.emailMessage.findMany({
+        where: {
+          organizationId: ctx.organizationId,
+          template: "TEAM_INVITATION",
+          createdAt: { gte: invitations[invitations.length - 1].createdAt },
+        },
+        select: { params: true, status: true, sentAt: true, createdAt: true },
+        orderBy: { createdAt: "asc" },
+        take: 500,
+      })
+    : [];
+  const emailBy = new Map<string, { status: EmailStatus; at: Date }>();
+  for (const m of inviteEmails) {
+    const id = (m.params as { invitationId?: unknown } | null)?.invitationId;
+    if (typeof id === "string") emailBy.set(id, { status: m.status, at: m.sentAt ?? m.createdAt });
+  }
 
   const userIds = memberships.map((m) => m.userId);
   const [sessions, scans] = await Promise.all([
@@ -467,6 +537,7 @@ export async function listTeam(
       gateName: i.assignedGate?.name ?? null,
       expiresAt: i.expiresAt,
       expired: i.expiresAt <= now,
+      delivery: emailBy.get(i.id) ?? null,
     })),
   };
 }

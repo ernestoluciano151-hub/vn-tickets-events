@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Link2, Loader2, LogOut, Pencil, PauseCircle, PlayCircle, Send, Share2, Trash2, UserPlus, X } from "lucide-react";
+import { Check, Copy, Link2, Loader2, LogOut, Mail, Pencil, PauseCircle, PlayCircle, Send, Share2, Trash2, UserPlus, X } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { MembershipRole } from "@prisma/client";
 import { GATE_SCOPED_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, type OrgRole } from "@/modules/identity/domain/permissions";
@@ -9,6 +9,7 @@ import { Alert, Button, Field, Input, Select } from "@/shared/ui/primitives";
 import {
   inviteMemberAction,
   memberCommandAction,
+  resendInvitationAction,
   revokeDeviceAction,
   revokeInvitationAction,
   updateMemberAction,
@@ -56,7 +57,8 @@ export function InviteMember({ gates }: { gates: GateOption[] }) {
             <div>
               <h2 className="text-lg font-semibold">Convidar membro da equipa</h2>
               <p className="text-sm text-on-surface-variant">
-                Gera um link de acesso de uso único. A pessoa define a sua própria password — nunca partilhe a sua.
+                Enviamos à pessoa um email com um link de uso único; também o pode partilhar por QR Code. A pessoa define a sua
+                própria password — nunca partilhe a sua.
               </p>
             </div>
           </div>
@@ -93,7 +95,7 @@ export function InviteMember({ gates }: { gates: GateOption[] }) {
           </Button>
           <Button type="submit" disabled={pending}>
             {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-            Gerar convite
+            Enviar convite
           </Button>
         </div>
       </form>
@@ -204,9 +206,17 @@ function InviteResult({ invite, onDone }: { invite?: Record<string, string>; onD
               </Button>
             )}
           </div>
-          <Alert tone="warning">
-            Este link só é mostrado agora e dá acesso a quem o tiver. Envie-o apenas à pessoa convidada.
-          </Alert>
+          {live.simulated ? (
+            <Alert tone="brand" title="Email em modo simulado">
+              O email para {live.email} fica na caixa de correio da plataforma e não chega à pessoa. Partilhe o link ou o QR
+              Code.
+            </Alert>
+          ) : (
+            <Alert tone="success" title="Email a caminho">
+              Enviamos o convite para {live.email}. O link e o QR Code servem se a pessoa estiver ao seu lado.
+            </Alert>
+          )}
+          <Alert tone="warning">Este link dá acesso a quem o tiver. Partilhe-o apenas com a pessoa convidada.</Alert>
           {canShare && (
             <Button
               type="button"
@@ -402,6 +412,24 @@ export function RevokeInvitationButton({ invitationId, name }: { invitationId: s
       {state.message && !state.ok && <span className="text-xs text-danger-ink">{state.message}</span>}
       <Button type="submit" variant="danger" className="px-3 py-1.5 text-xs" disabled={pending}>
         Revogar
+      </Button>
+    </form>
+  );
+}
+
+export function ResendInvitationButton({ invitationId }: { invitationId: string }) {
+  const [state, action, pending] = useActionState(resendInvitationAction, initialActionState);
+  return (
+    <form action={action} className="flex items-center gap-2">
+      <input type="hidden" name="invitationId" value={invitationId} />
+      {state.message && (
+        <span role={state.ok ? "status" : "alert"} className={state.ok ? "text-xs text-success-ink" : "text-xs text-danger-ink"}>
+          {state.message}
+        </span>
+      )}
+      <Button type="submit" variant="secondary" className="px-3 py-1.5 text-xs" disabled={pending}>
+        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Mail className="h-3.5 w-3.5" aria-hidden />}
+        Reenviar email
       </Button>
     </form>
   );

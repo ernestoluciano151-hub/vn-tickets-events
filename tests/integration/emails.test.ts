@@ -1,8 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { authenticate } from "@/modules/identity/application/auth";
+import {
+  acceptInvitation,
+  createInvitation,
+  getInvitationPreview,
+  listTeam,
+  resendInvitationEmail,
+  revokeInvitation,
+} from "@/modules/identity/application/team";
 import { checkPasswordResetToken, PASSWORD_RESET_TTL_MS, requestPasswordReset, resetPassword } from "@/modules/identity/application/password-reset";
-import { passwordResetToken } from "@/modules/identity/domain/password-reset-token";
+import { invitationToken, passwordResetToken } from "@/modules/identity/domain/password-reset-token";
 import { hashPassword } from "@/modules/identity/infrastructure/password";
 import {
   EMAIL_MAX_ATTEMPTS,
@@ -25,6 +33,7 @@ import {
   createPublishedEvent,
   db,
   gateway,
+  INVITE_DEPS,
   ORDER_SECRET,
   purchase,
   resetDb,
@@ -335,5 +344,97 @@ describe("emails — avisos", () => {
     // Se entretanto subscreveu, o aviso pendente já não sai.
     await db.organization.update({ where: { id: ctx.organizationId }, data: { status: "ACTIVE" } });
     expect(await renderEmail(db, msg, deps)).toEqual({ skip: "A organização já subscreveu um plano." });
+  });
+});
+
+describe("convites da equipa por email", () => {
+  const invite = (ctx: Awaited<ReturnType<typeof createOrgWithUser>>, email = "convidada@exemplo.test", name = "Convidada Nova") =>
+    createInvitation(db, ctx, { name, email, role: "GATE_CHIEF" }, INVITE_DEPS);
+
+  it("o convite segue por email com o mesmo link de uso único; a fila não guarda o link", async () => {
+    const owner = await createOrgWithUser();
+    const { invitationId, token } = await invite(owner, "Convidada@Exemplo.test", '<b>Ana</b> "Q"');
+    expect(token).toBe(invitationToken(ORDER_SECRET, invitationId));
+    const stored = await db.invitation.findUniqueOrThrow({ where: { id: invitationId } });
+    expect(stored.tokenHash).not.toContain(token.split(".")[1]);
+
+    const queued = await db.emailMessage.findMany();
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({
+      template: "TEAM_INVITATION",
+      toEmail: "convidada@exemplo.test",
+      organizationId: owner.organizationId,
+      params: { invitationId },
+    });
+    expect(JSON.stringify(queued[0])).not.toContain(token.split(".")[1]);
+
+    expect(await processEmailQueue(db, mock, deps)).toMatchObject({ sent: 1 });
+    const sent = await db.emailMessage.findUniqueOrThrow({ where: { id: queued[0].id } });
+    const rendered = await renderEmail(db, sent, deps);
+    if (!("content" in rendered)) throw new Error("esperava conteúdo");
+    const link = rendered.content.text.match(/https:\/\/bilhetes\.exemplo\.test\/convite\/(\S+)/);
+    expect(link?.[1]).toBe(token);
+    expect(rendered.content.text).toContain("Chefe de Portaria");
+    expect(rendered.content.html).not.toContain("<b>Ana</b>");
+    expect(rendered.content.html).toContain("&lt;b&gt;Ana&lt;/b&gt;");
+
+    // O link do email aceita o convite uma vez.
+    expect(await getInvitationPreview(db, link![1])).toMatchObject({ email: "convidada@exemplo.test", role: "GATE_CHIEF" });
+    await acceptInvitation(db, { token: link![1], name: "Ana", password: "password-segura-123" });
+    expect(await getInvitationPreview(db, link![1])).toBeNull();
+    // Depois de aceite, o email já não é entregue (ex.: reenvio pendente).
+    expect(await renderEmail(db, sent, deps)).toMatchObject({ skip: expect.stringContaining("aceite") });
+  });
+
+  it("um token com outro segredo, outra finalidade ou adulterado não abre o convite", async () => {
+    const owner = await createOrgWithUser();
+    const { invitationId, token } = await invite(owner);
+    expect(await getInvitationPreview(db, invitationToken("outro-segredo-0123456789abcdef0123456789", invitationId))).toBeNull();
+    expect(await getInvitationPreview(db, passwordResetToken(ORDER_SECRET, invitationId))).toBeNull();
+    expect(await getInvitationPreview(db, `${token.slice(0, -2)}xx`)).toBeNull();
+    expect(await getInvitationPreview(db, token)).not.toBeNull();
+  });
+
+  it("convite revogado antes do envio: o email não sai (FAILED com motivo)", async () => {
+    const owner = await createOrgWithUser();
+    const { invitationId } = await invite(owner);
+    await revokeInvitation(db, owner, invitationId);
+    expect(await processEmailQueue(db, mock, deps)).toMatchObject({ sent: 0, failed: 1 });
+    expect(await db.emailMessage.findFirstOrThrow()).toMatchObject({ status: "FAILED", lastError: expect.stringContaining("revogado") });
+  });
+
+  it("reenviar: não duplica um envio por fazer, cria um novo depois de enviado, é auditado e respeita a organização", async () => {
+    const owner = await createOrgWithUser();
+    const { invitationId } = await invite(owner);
+
+    await expect(resendInvitationEmail(db, owner, invitationId)).resolves.toEqual({ queued: false });
+    expect(await db.emailMessage.count()).toBe(1);
+
+    await processEmailQueue(db, mock, deps);
+    await expect(resendInvitationEmail(db, owner, invitationId)).resolves.toEqual({ queued: true });
+    expect(await db.emailMessage.count({ where: { status: "PENDING", template: "TEAM_INVITATION" } })).toBe(1);
+    expect(await db.auditLog.count({ where: { action: "member.invitation_resent", entityId: invitationId } })).toBe(1);
+
+    const team = await listTeam(db, owner);
+    expect(team.invitations[0].delivery).toMatchObject({ status: "PENDING" });
+    await processEmailQueue(db, mock, deps);
+    expect((await listTeam(db, owner)).invitations[0].delivery).toMatchObject({ status: "SENT" });
+
+    const other = await createOrgWithUser();
+    await expect(resendInvitationEmail(db, other, invitationId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const finance = await addMember(owner, "FINANCE_OFFICER");
+    await expect(resendInvitationEmail(db, finance, invitationId)).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    await db.invitation.update({ where: { id: invitationId }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await expect(resendInvitationEmail(db, owner, invitationId)).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("um convite novo para o mesmo email substitui o anterior: o link antigo deixa de servir", async () => {
+    const owner = await createOrgWithUser();
+    const first = await invite(owner);
+    const second = await invite(owner);
+    expect(await getInvitationPreview(db, first.token)).toBeNull();
+    expect(await getInvitationPreview(db, second.token)).not.toBeNull();
+    expect(await processEmailQueue(db, mock, deps)).toMatchObject({ sent: 1, failed: 1 });
   });
 });

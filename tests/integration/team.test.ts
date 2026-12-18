@@ -14,7 +14,7 @@ import {
   updateMember,
 } from "@/modules/identity/application/team";
 import { hashPassword } from "@/modules/identity/infrastructure/password";
-import { addMember, createOrgWithUser, createPublishedEvent, db, purchase, qrKeys, resetDb, tokenFor } from "../support/factories";
+import { INVITE_DEPS, addMember, createOrgWithUser, createPublishedEvent, db, purchase, qrKeys, resetDb, tokenFor } from "../support/factories";
 
 beforeEach(resetDb);
 afterAll(() => db.$disconnect());
@@ -38,7 +38,7 @@ describe("convites", () => {
       email: "Operadora@Exemplo.test",
       role: "GATE_OPERATOR",
       assignedGateId: gate.id,
-    });
+    }, INVITE_DEPS);
     const stored = await db.invitation.findFirstOrThrow({ where: { organizationId: owner.organizationId } });
     expect(stored.tokenHash).not.toBe(token); // só o hash é guardado
     expect(stored.email).toBe("operadora@exemplo.test");
@@ -60,7 +60,7 @@ describe("convites", () => {
     const other = await createOrgWithUser();
     await db.user.update({ where: { id: other.userId }, data: { passwordHash: await hashPassword(PASSWORD) } });
 
-    const { token } = await createInvitation(db, owner, { name: "Pessoa X", email: other.userEmail, role: "FINANCE_OFFICER" });
+    const { token } = await createInvitation(db, owner, { name: "Pessoa X", email: other.userEmail, role: "FINANCE_OFFICER" }, INVITE_DEPS);
     expect((await getInvitationPreview(db, token))?.hasAccount).toBe(true);
 
     await expect(acceptInvitation(db, { token, password: "password-errada-123" })).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
@@ -73,29 +73,29 @@ describe("convites", () => {
     const owner = await createOrgWithUser();
     const member = await addMember(owner, "GATE_OPERATOR");
     await expect(
-      createInvitation(db, owner, { name: "Duplicado", email: member.userEmail, role: "GATE_OPERATOR" }),
+      createInvitation(db, owner, { name: "Duplicado", email: member.userEmail, role: "GATE_OPERATOR" }, INVITE_DEPS),
     ).rejects.toMatchObject({ code: "CONFLICT" });
 
-    const expired = await createInvitation(db, owner, { name: "Pessoa A", email: "a@exemplo.test", role: "GATE_OPERATOR" });
+    const expired = await createInvitation(db, owner, { name: "Pessoa A", email: "a@exemplo.test", role: "GATE_OPERATOR" }, INVITE_DEPS);
     await db.invitation.update({ where: { id: expired.invitationId }, data: { expiresAt: new Date(Date.now() - 1000) } });
     await expect(acceptInvitation(db, { token: expired.token, name: "Pessoa A", password: PASSWORD })).rejects.toMatchObject({ code: "NOT_FOUND" });
 
-    const revoked = await createInvitation(db, owner, { name: "Pessoa B", email: "b@exemplo.test", role: "GATE_OPERATOR" });
+    const revoked = await createInvitation(db, owner, { name: "Pessoa B", email: "b@exemplo.test", role: "GATE_OPERATOR" }, INVITE_DEPS);
     await revokeInvitation(db, owner, revoked.invitationId);
     await expect(acceptInvitation(db, { token: revoked.token, name: "Pessoa B", password: PASSWORD })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("um novo convite para o mesmo email invalida o anterior", async () => {
     const owner = await createOrgWithUser();
-    const first = await createInvitation(db, owner, { name: "Pessoa C", email: "c@exemplo.test", role: "GATE_OPERATOR" });
-    const second = await createInvitation(db, owner, { name: "Pessoa C", email: "c@exemplo.test", role: "GATE_CHIEF" });
+    const first = await createInvitation(db, owner, { name: "Pessoa C", email: "c@exemplo.test", role: "GATE_OPERATOR" }, INVITE_DEPS);
+    const second = await createInvitation(db, owner, { name: "Pessoa C", email: "c@exemplo.test", role: "GATE_CHIEF" }, INVITE_DEPS);
     expect(await getInvitationPreview(db, first.token)).toBeNull();
     expect((await getInvitationPreview(db, second.token))?.role).toBe("GATE_CHIEF");
   });
 
   it("aceitações concorrentes do mesmo convite: só uma vence", async () => {
     const owner = await createOrgWithUser();
-    const { token } = await createInvitation(db, owner, { name: "Pessoa D", email: "d@exemplo.test", role: "GATE_OPERATOR" });
+    const { token } = await createInvitation(db, owner, { name: "Pessoa D", email: "d@exemplo.test", role: "GATE_OPERATOR" }, INVITE_DEPS);
     const results = await Promise.allSettled(
       Array.from({ length: 8 }, () => acceptInvitation(db, { token, name: "Pessoa D", password: PASSWORD })),
     );
@@ -108,7 +108,7 @@ describe("gestão de membros", () => {
   it("só quem tem member.manage gere a equipa", async () => {
     const owner = await createOrgWithUser();
     const chief = await addMember(owner, "GATE_CHIEF");
-    await expect(createInvitation(db, chief, { name: "Pessoa E", email: "e@exemplo.test", role: "GATE_OPERATOR" })).rejects.toMatchObject({
+    await expect(createInvitation(db, chief, { name: "Pessoa E", email: "e@exemplo.test", role: "GATE_OPERATOR" }, INVITE_DEPS)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
     await expect(listTeam(db, chief)).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -167,7 +167,7 @@ describe("gestão de membros", () => {
     const mA = await membershipOf(memberA);
     const { event } = await createPublishedEvent(orgA);
     const gateA = await createGate(db, orgA, event.id, "Portaria A");
-    const invA = await createInvitation(db, orgA, { name: "Pessoa F", email: "f@exemplo.test", role: "GATE_OPERATOR" });
+    const invA = await createInvitation(db, orgA, { name: "Pessoa F", email: "f@exemplo.test", role: "GATE_OPERATOR" }, INVITE_DEPS);
 
     await expect(updateMember(db, orgB, { membershipId: mA.id, role: "ORGANIZER" })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(setMemberSuspended(db, orgB, mA.id, true)).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -175,7 +175,7 @@ describe("gestão de membros", () => {
     await expect(revokeMemberSessions(db, orgB, mA.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(revokeInvitation(db, orgB, invA.invitationId)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(
-      createInvitation(db, orgB, { name: "Pessoa G", email: "g@exemplo.test", role: "GATE_OPERATOR", assignedGateId: gateA.id }),
+      createInvitation(db, orgB, { name: "Pessoa G", email: "g@exemplo.test", role: "GATE_OPERATOR", assignedGateId: gateA.id }, INVITE_DEPS),
     ).rejects.toMatchObject({ code: "VALIDATION" });
 
     const teamB = await listTeam(db, orgB);

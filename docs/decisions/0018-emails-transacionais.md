@@ -53,7 +53,7 @@ A recuperação de password e o envio dos bilhetes estavam bloqueados por falta 
 
 - Os avisos às organizações vão a cada membro ativo com o papel certo (membros suspensos não recebem), uma mensagem por pessoa.
 - O conteúdo é verificado no envio: um aviso de fim do experimental de uma organização que entretanto subscreveu já não sai.
-- **Fora desta versão:** convites para a equipa (o token do convite só existe uma vez e é partilhado à mão, ADR-0007), confirmação do email no registo, preferências de notificação e anexos (PDF ou carteira digital).
+- **Fora desta versão:** convites para a equipa (feito depois, no ADR-0019), confirmação do email no registo, preferências de notificação e anexos (PDF ou carteira digital).
 
 ### Modo simulado e caixa de correio da plataforma
 - `EMAIL_MODE=mock` (por omissão): o adaptador simulado aceita no momento (`mock_email_<id>`); endereços `.invalid` simulam uma recusa.

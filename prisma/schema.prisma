@@ -975,6 +975,7 @@ enum EmailTemplate {
   SUBSCRIPTION_ENDED
   PAYOUT_PAID
   PAYOUT_REJECTED
+  TEAM_INVITATION
 }
 
 enum EmailStatus {
