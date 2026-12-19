@@ -147,10 +147,12 @@ enum PayoutStatus {
   CANCELLED
 }
 
-// Subscrições SaaS (ADR-0017). Enterprise é por contrato e ainda não tem valor aqui.
+// Subscrições SaaS (ADR-0017). ENTERPRISE é atribuído pela plataforma por contrato (ADR-0020):
+// nunca é cobrado na aplicação nem aparece em subscription_charges.
 enum SubscriptionPlan {
   STARTER
   BUSINESS
+  ENTERPRISE
 }
 
 enum BillingInterval {
@@ -805,6 +807,11 @@ model Subscription {
   lastRenewalAttemptAt DateTime?          @map("last_renewal_attempt_at") @db.Timestamptz(3)
   endedAt              DateTime?          @map("ended_at") @db.Timestamptz(3)
   isSimulated          Boolean            @default(true) @map("is_simulated")
+  /// Só no Enterprise (ADR-0020): limites do contrato. Nulo = sem limite. Nos outros planos ficam nulos (CHECK).
+  maxActiveEvents      Int?               @map("max_active_events")
+  maxGateTeam          Int?               @map("max_gate_team")
+  /// Só no Enterprise, obrigatória (CHECK): referência do contrato assinado fora da aplicação.
+  contractReference    String?            @map("contract_reference")
   createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 

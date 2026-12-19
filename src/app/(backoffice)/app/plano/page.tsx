@@ -14,6 +14,7 @@ import {
   classifyChange,
   daysUntil,
   listPriceMinor,
+  planName,
   upgradeProrationMinor,
 } from "@/modules/subscriptions/domain/plans";
 import { isSubscriptionBillingSimulated } from "@/modules/subscriptions/infrastructure/registry";
@@ -65,7 +66,8 @@ export default async function PlanPage({ searchParams }: Props) {
 
   const live = sub && sub.status !== "ENDED" && ent.state !== "ENDED" ? sub : null;
   const interval: Interval = ciclo === "anual" ? "ANNUAL" : ciclo === "mensal" ? "MONTHLY" : ((live?.interval as Interval | undefined) ?? "MONTHLY");
-  const mayChangeLive = !!live && ent.state === "ACTIVE" && !live.cancelAtPeriodEnd && !o.pendingCharge;
+  const enterprise = live?.plan === "ENTERPRISE" ? live : null;
+  const mayChangeLive = !!live && !enterprise && ent.state === "ACTIVE" && !live.cancelAtPeriodEnd && !o.pendingCharge;
 
   return (
     <>
@@ -150,7 +152,7 @@ export default async function PlanPage({ searchParams }: Props) {
               date={date}
             />
           ))}
-          <Card className="flex flex-col">
+          <Card className={clsx("flex flex-col", enterprise && "ring-2 ring-brand")}>
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted">Festivais & congressos</p>
@@ -159,21 +161,27 @@ export default async function PlanPage({ searchParams }: Props) {
               <Building2 className="h-5 w-5 text-muted" aria-hidden />
             </div>
             <p className="mb-4 text-sm text-muted">Contrato à medida para operações de grande escala, com condições negociadas.</p>
-            <p className="mb-4 font-display text-2xl font-semibold">Sob proposta</p>
+            <p className="mb-4 font-display text-2xl font-semibold">{enterprise ? "Por contrato" : "Sob proposta"}</p>
             <ul className="mb-6 space-y-2 text-sm">
-              {["Tudo do Business Pro", "Condições e preço por contrato", "Acompanhamento dedicado"].map((f) => (
+              {(enterprise ? [...limitLines(ent.limits), ...COMMON] : ["Limites à medida do contrato", "Condições e preço por contrato", ...COMMON]).map((f) => (
                 <li key={f} className="flex gap-2">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden />
                   {f}
                 </li>
               ))}
             </ul>
-            <p className="mt-auto rounded-xl bg-surface-container px-4 py-3 text-sm text-muted">Fale com a equipa VN TICKETS. Este plano ainda não se subscreve aqui.</p>
+            {enterprise ? (
+              <p className="mt-auto rounded-xl bg-success-bg px-4 py-3 text-center text-sm font-semibold text-success-ink">Plano atual</p>
+            ) : (
+              <p className="mt-auto rounded-xl bg-surface-container px-4 py-3 text-sm text-muted">
+                Fale com a equipa VN TICKETS. O contrato é atribuído pela plataforma, não se subscreve aqui.
+              </p>
+            )}
           </Card>
         </div>
       </section>
 
-      {live && o.canManage && (
+      {live && !enterprise && o.canManage && (
         <div className="mb-8">
           <Card>
             <CardHeader eyebrow="Subscrição" title={live.cancelAtPeriodEnd ? "Retomar a subscrição" : "Cancelar a subscrição"} />
@@ -214,7 +222,7 @@ export default async function PlanPage({ searchParams }: Props) {
                       </td>
                       <td className="px-5 py-3">
                         <span className="font-medium">
-                          {KIND_LABEL[c.kind]} · {PLANS[c.plan as PlanCode].name} {INTERVAL_LABEL[c.interval as Interval]}
+                          {KIND_LABEL[c.kind]} · {planName(c.plan)} {INTERVAL_LABEL[c.interval as Interval]}
                         </span>
                         {c.providerReference && <span className="block break-all font-mono text-xs text-muted">{c.providerReference}</span>}
                       </td>
@@ -271,8 +279,41 @@ function StatusBanner({ o, date, dateTime, now }: { o: Overview; date: (d: Date)
     );
   }
 
+  if ((ent.state === "ACTIVE" || ent.state === "PAST_DUE") && sub && ent.plan === "ENTERPRISE") {
+    // O fim é guardado como 00:00 do dia seguinte: mostra-se o último dia do contrato.
+    const lastDay = date(new Date(sub.currentPeriodEnd.getTime() - 60_000));
+    return (
+      <div className="mb-6 space-y-4">
+        {ent.state === "PAST_DUE" && (
+          <Alert tone="warning" title="Contrato por renovar">
+            O contrato Enterprise terminou a {lastDay}. A bilheteira continua aberta até {ent.graceEndsAt ? date(ent.graceEndsAt) : "ao fim da tolerância"};
+            fale com a equipa VN TICKETS para o renovar. Depois disso, pode escolher um plano aqui.
+          </Alert>
+        )}
+        <Card>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <StatusPill tone={ent.state === "ACTIVE" ? "success" : "warning"}>{ent.state === "ACTIVE" ? "Contrato em vigor" : "Contrato expirado"}</StatusPill>
+              <h2 className="mt-3 flex items-center gap-2 font-display text-2xl font-semibold">
+                <Building2 className="h-5 w-5 text-brand" aria-hidden />
+                Enterprise <span className="text-base font-normal text-muted">· por contrato</span>
+              </h2>
+              <p className="mt-1 text-sm text-muted">Condições acordadas com a equipa VN TICKETS. Não há pagamentos nem renovação automática nesta página.</p>
+            </div>
+            <div className="text-sm sm:text-right">
+              <p>
+                <span className="font-semibold">Válido até {lastDay}</span>
+                <span className="block break-all text-muted">Contrato {sub.contractReference}</span>
+              </p>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   if ((ent.state === "ACTIVE" || ent.state === "PAST_DUE") && sub && ent.plan) {
-    const plan = PLANS[ent.plan];
+    const plan = { name: planName(ent.plan) };
     const startsLater = sub.currentPeriodStart > now;
     return (
       <div className="mb-6 space-y-4">
@@ -312,7 +353,7 @@ function StatusBanner({ o, date, dateTime, now }: { o: Overview; date: (d: Date)
                 <p>
                   <span className="font-semibold">Renova a {date(o.nextRenewal.at)}</span>
                   <span className="block text-muted">
-                    {fmtMoney(o.nextRenewal.amountMinor, o.currency)} · {PLANS[o.nextRenewal.plan].name} {INTERVAL_LABEL[o.nextRenewal.interval]}
+                    {fmtMoney(o.nextRenewal.amountMinor, o.currency)} · {planName(o.nextRenewal.plan)} {INTERVAL_LABEL[o.nextRenewal.interval]}
                   </span>
                 </p>
               ) : null}
@@ -322,7 +363,7 @@ function StatusBanner({ o, date, dateTime, now }: { o: Overview; date: (d: Date)
             <p className="mt-4 rounded-xl bg-surface-container px-4 py-3 text-sm">
               Mudança marcada para {date(sub.currentPeriodEnd)}: passa a{" "}
               <strong>
-                {PLANS[(sub.scheduledPlan ?? sub.plan) as PlanCode].name} {INTERVAL_LABEL[(sub.scheduledInterval ?? sub.interval) as Interval]}
+                {planName(sub.scheduledPlan ?? sub.plan)} {INTERVAL_LABEL[(sub.scheduledInterval ?? sub.interval) as Interval]}
               </strong>
               . Para a anular, escolha de novo o plano atual.
             </p>
@@ -333,7 +374,13 @@ function StatusBanner({ o, date, dateTime, now }: { o: Overview; date: (d: Date)
   }
 
   const title =
-    ent.state === "SUSPENDED" ? "Organização suspensa" : ent.state === "TRIAL_ENDED" ? "O período experimental terminou" : "A subscrição terminou";
+    ent.state === "SUSPENDED"
+      ? "Organização suspensa"
+      : ent.state === "TRIAL_ENDED"
+        ? "O período experimental terminou"
+        : sub?.plan === "ENTERPRISE"
+          ? "O contrato Enterprise terminou"
+          : "A subscrição terminou";
   const detail =
     ent.state === "SUSPENDED"
       ? "A plataforma suspendeu a organização. Contacte a equipa VN TICKETS."
@@ -407,6 +454,8 @@ function PlanCard({
       ) : (
         <p className="rounded-xl bg-success-bg px-4 py-3 text-center text-sm font-semibold text-success-ink">Plano atual</p>
       );
+  } else if (live.plan === "ENTERPRISE") {
+    action = <p className="rounded-xl bg-surface-container px-4 py-3 text-center text-sm text-muted">Gerido pelo contrato Enterprise.</p>;
   } else if (scheduledHere) {
     action = <p className="rounded-xl bg-surface-container px-4 py-3 text-center text-sm font-semibold">Marcado para {date(live.currentPeriodEnd)}</p>;
   } else if (!mayChangeLive) {

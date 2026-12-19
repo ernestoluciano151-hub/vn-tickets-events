@@ -12,6 +12,7 @@ import { logger } from "@/shared/infrastructure/logger";
 import type { SubscriptionBillingGateway } from "../domain/billing-gateway";
 import {
   CHARGE_STUCK_AFTER_MS,
+  ENTITLEMENT_SUBSCRIPTION_SELECT,
   INTERVALS,
   type Entitlement,
   type Interval,
@@ -25,6 +26,7 @@ import {
   computeEntitlement,
   listPriceMinor,
   periodEnd,
+  planName,
   upgradeProrationMinor,
 } from "../domain/plans";
 
@@ -43,7 +45,7 @@ export type BillingGatewayResolver = () => SubscriptionBillingGateway;
 
 const GATE_ROLES = [...GATE_SCOPED_ROLES] as ("GATE_CHIEF" | "GATE_OPERATOR")[];
 
-async function lockOrganization(tx: Tx, organizationId: string): Promise<void> {
+export async function lockOrganization(tx: Tx, organizationId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${organizationId}::uuid FOR UPDATE`;
 }
 
@@ -52,11 +54,7 @@ async function lockOrganization(tx: Tx, organizationId: string): Promise<void> {
 export async function loadEntitlement(client: DbClient, organizationId: string, now = new Date()): Promise<Entitlement> {
   const org = await client.organization.findUnique({
     where: { id: organizationId },
-    select: {
-      status: true,
-      trialEndsAt: true,
-      subscription: { select: { plan: true, status: true, currentPeriodEnd: true, cancelAtPeriodEnd: true } },
-    },
+    select: { status: true, trialEndsAt: true, subscription: { select: ENTITLEMENT_SUBSCRIPTION_SELECT } },
   });
   if (!org) throw new AppError("NOT_FOUND", "Organização não encontrada.");
   return computeEntitlement({ organization: org, subscription: org.subscription }, now);
@@ -67,7 +65,7 @@ export interface PlanUsage {
   gateTeam: number;
 }
 
-async function loadUsage(client: DbClient, organizationId: string, now: Date, excludeInvitationEmail?: string): Promise<PlanUsage> {
+export async function loadUsage(client: DbClient, organizationId: string, now: Date, excludeInvitationEmail?: string): Promise<PlanUsage> {
   const [activeEvents, members, invitations] = await Promise.all([
     client.event.count({ where: { organizationId, status: "PUBLISHED", endsAt: { gt: now } } }),
     client.membership.count({ where: { organizationId, role: { in: GATE_ROLES }, suspendedAt: null } }),
@@ -85,7 +83,8 @@ async function loadUsage(client: DbClient, organizationId: string, now: Date, ex
   return { activeEvents, gateTeam: members + invitations };
 }
 
-function fitsLimits(usage: PlanUsage, limits: PlanLimits): string | null {
+/** `null` se a utilização atual cabe nos limites; senão, o motivo (para a mensagem de erro). */
+export function fitsLimits(usage: PlanUsage, limits: PlanLimits): string | null {
   if (limits.maxActiveEvents !== null && usage.activeEvents > limits.maxActiveEvents) {
     return `tem ${usage.activeEvents} eventos publicados por terminar (máximo ${limits.maxActiveEvents})`;
   }
@@ -117,7 +116,9 @@ export async function assertCanPublishEvent(tx: Tx, organizationId: string, now 
   if (activeEvents >= max) {
     throw new AppError(
       "CONFLICT",
-      `O plano ${ent.plan ? PLANS[ent.plan].name : "atual"} permite ${max} eventos publicados em simultâneo. Mude para o Business Pro ou espere que um termine.`,
+      ent.plan === "ENTERPRISE"
+        ? `O contrato Enterprise permite ${max} eventos publicados em simultâneo. Fale com a equipa VN TICKETS para o alargar ou espere que um termine.`
+        : `O plano ${ent.plan ? planName(ent.plan) : "atual"} permite ${max} eventos publicados em simultâneo. Mude para o Business Pro ou espere que um termine.`,
     );
   }
 }
@@ -136,7 +137,9 @@ export async function assertGateTeamCapacity(
   if (gateTeam >= max) {
     throw new AppError(
       "CONFLICT",
-      `O plano ${ent.plan ? PLANS[ent.plan].name : "Starter"} permite ${max} pessoas na equipa de portaria (contando convites pendentes). Mude para o Business Pro para ter mais.`,
+      ent.plan === "ENTERPRISE"
+        ? `O contrato Enterprise permite ${max} pessoas na equipa de portaria (contando convites pendentes). Fale com a equipa VN TICKETS para o alargar.`
+        : `O plano ${ent.plan ? planName(ent.plan) : "Starter"} permite ${max} pessoas na equipa de portaria (contando convites pendentes). Mude para o Business Pro para ter mais.`,
     );
   }
 }
@@ -166,8 +169,10 @@ export async function getSubscriptionOverview(db: PrismaClient, ctx: AuthContext
   const entitlement = computeEntitlement({ organization: org, subscription: sub }, now);
   const currency = (sub?.currency ?? org.baseCurrency) as CurrencyCode;
   const pendingCharge = charges.find((c) => c.status === "PENDING") ?? null;
-  const nextPlan = sub ? ((sub.scheduledPlan ?? sub.plan) as PlanCode) : null;
-  const nextInterval = sub ? ((sub.scheduledInterval ?? sub.interval) as Interval) : null;
+  // O Enterprise não renova na aplicação: o contrato é renovado pela plataforma.
+  const renews = !!sub && sub.plan !== "ENTERPRISE" && sub.status !== "ENDED" && !sub.cancelAtPeriodEnd;
+  const nextPlan = sub && renews ? ((sub.scheduledPlan ?? sub.plan) as PlanCode) : null;
+  const nextInterval = sub && renews ? ((sub.scheduledInterval ?? sub.interval) as Interval) : null;
   return {
     entitlement,
     subscription: sub,
@@ -179,7 +184,7 @@ export async function getSubscriptionOverview(db: PrismaClient, ctx: AuthContext
     pendingCharge,
     pendingChargeStuck: pendingCharge ? now.getTime() - pendingCharge.updatedAt.getTime() >= CHARGE_STUCK_AFTER_MS : false,
     nextRenewal:
-      sub && sub.status !== "ENDED" && !sub.cancelAtPeriodEnd && nextPlan && nextInterval
+      sub && nextPlan && nextInterval
         ? { at: sub.currentPeriodEnd, plan: nextPlan, interval: nextInterval, amountMinor: listPriceMinor(nextPlan, nextInterval, currency) }
         : null,
     canManage: can(ctx, "subscription.manage"),
@@ -262,7 +267,7 @@ async function dispatchCharge(db: PrismaClient, resolveGateway: BillingGatewayRe
       idempotencyKey: charge.idempotencyKey,
       organizationId: charge.organizationId,
       amount: money(charge.amountMinor, charge.currency as CurrencyCode),
-      description: `VN TICKETS ${PLANS[charge.plan as PlanCode].name} — ${DESCRIPTION[charge.kind]}`,
+      description: `VN TICKETS ${planName(charge.plan)} — ${DESCRIPTION[charge.kind]}`,
     });
   } catch (error) {
     // Sem resposta, não se sabe se cobrou: fica por confirmar e repete-se com a MESMA chave.
@@ -323,6 +328,10 @@ async function applyCharge(tx: Tx, chargeId: string, providerReference: string):
       renewalFailures: 0,
       endedAt: null,
       isSimulated: charge.isSimulated,
+      // A linha pode vir de um contrato Enterprise terminado (ADR-0020).
+      maxActiveEvents: null,
+      maxGateTeam: null,
+      contractReference: null,
     };
     await tx.subscription.upsert({ where: { organizationId: orgId }, create: { organizationId: orgId, ...data }, update: data });
     if (charge.kind === "INITIAL") {
@@ -365,22 +374,40 @@ async function failCharge(tx: Tx, chargeId: string, reason: string): Promise<voi
   });
 }
 
-/** Termina uma subscrição cujo período acabou (cancelada ou sem pagamento depois da tolerância). */
-async function endSubscription(tx: Tx, sub: { id: string; organizationId: string; plan: string; cancelAtPeriodEnd: boolean }, now: Date): Promise<void> {
+export type SubscriptionEndReason = "cancelled" | "unpaid" | "contract_expired" | "contract_terminated";
+
+/** Motivo do fim de um período que acabou sem renovação. */
+function endReasonFor(sub: { plan: string; cancelAtPeriodEnd: boolean }): SubscriptionEndReason {
+  if (sub.plan === "ENTERPRISE") return "contract_expired";
+  return sub.cancelAtPeriodEnd ? "cancelled" : "unpaid";
+}
+
+/**
+ * Termina uma subscrição: período acabado (cancelada, sem pagamento depois da tolerância ou
+ * contrato Enterprise expirado) ou contrato Enterprise terminado pela plataforma.
+ */
+export async function endSubscription(
+  tx: Tx,
+  sub: { id: string; organizationId: string; plan: string; cancelAtPeriodEnd: boolean },
+  now: Date,
+  reason: SubscriptionEndReason = endReasonFor(sub),
+  actorUserId: string | null = null,
+): Promise<void> {
   await tx.subscription.update({ where: { id: sub.id }, data: { status: "ENDED", endedAt: now } });
   await recordAudit(tx, {
     organizationId: sub.organizationId,
+    actorUserId,
     action: "subscription.ended",
     entityType: "Subscription",
     entityId: sub.id,
-    metadata: { reason: sub.cancelAtPeriodEnd ? "cancelled" : "unpaid", plan: sub.plan },
+    metadata: { reason, plan: sub.plan },
   });
   await enqueueOutbox(tx, { organizationId: sub.organizationId, topic: "subscription.ended", payload: { subscriptionId: sub.id } });
-  await queueSubscriptionEndedEmail(tx, sub);
+  await queueSubscriptionEndedEmail(tx, sub, reason, now);
 }
 
 /** O período acabou e já não há renovação possível (o worker pode ainda não ter passado). */
-function isOver(sub: { status: string; currentPeriodEnd: Date; cancelAtPeriodEnd: boolean }, now: Date): boolean {
+export function isOver(sub: { status: string; currentPeriodEnd: Date; cancelAtPeriodEnd: boolean }, now: Date): boolean {
   if (sub.status === "ENDED" || now < sub.currentPeriodEnd) return false;
   return sub.cancelAtPeriodEnd || now.getTime() >= sub.currentPeriodEnd.getTime() + PAST_DUE_GRACE_MS;
 }
@@ -422,7 +449,12 @@ export async function subscribe(
         org.subscription.status = "ENDED";
       }
       if (org.subscription && org.subscription.status !== "ENDED") {
-        throw new AppError("CONFLICT", "A organização já tem um plano. Use a mudança de plano.");
+        throw new AppError(
+          "CONFLICT",
+          org.subscription.plan === "ENTERPRISE"
+            ? "A organização tem um contrato Enterprise, gerido pela equipa VN TICKETS."
+            : "A organização já tem um plano. Use a mudança de plano.",
+        );
       }
       const problem = fitsLimits(await loadUsage(tx, ctx.organizationId, now), PLANS[input.plan].limits);
       if (problem) throw new AppError("CONFLICT", `Não é possível escolher o ${PLANS[input.plan].name}: ${problem}.`);
@@ -487,6 +519,7 @@ export async function changePlan(
       await lockOrganization(tx, ctx.organizationId);
       const sub = await tx.subscription.findUnique({ where: { organizationId: ctx.organizationId } });
       if (!sub || sub.status === "ENDED") throw new AppError("CONFLICT", "Não há plano ativo. Escolha um plano para subscrever.");
+      if (sub.plan === "ENTERPRISE") throw new AppError("CONFLICT", ENTERPRISE_MANAGED);
       if (sub.status === "PAST_DUE" || now >= sub.currentPeriodEnd) {
         throw new AppError("CONFLICT", "A renovação está por pagar. Regularize o pagamento antes de mudar de plano.");
       }
@@ -557,6 +590,8 @@ export async function changePlan(
   return { ...planned.result, status };
 }
 
+const ENTERPRISE_MANAGED = "O plano Enterprise é gerido por contrato com a equipa VN TICKETS. Fale connosco para o alterar.";
+
 /** Cancela no fim do período (true) ou retoma uma subscrição cancelada que ainda não terminou (false). */
 export async function setCancelAtPeriodEnd(db: PrismaClient, ctx: AuthContext, cancel: boolean, now = new Date()): Promise<void> {
   assertCan(ctx, "subscription.manage");
@@ -564,6 +599,7 @@ export async function setCancelAtPeriodEnd(db: PrismaClient, ctx: AuthContext, c
     await lockOrganization(tx, ctx.organizationId);
     const sub = await tx.subscription.findUnique({ where: { organizationId: ctx.organizationId } });
     if (!sub || sub.status === "ENDED") throw new AppError("CONFLICT", "Não há plano ativo.");
+    if (sub.plan === "ENTERPRISE") throw new AppError("CONFLICT", ENTERPRISE_MANAGED);
     if (sub.cancelAtPeriodEnd === cancel) return;
     if (!cancel && now >= sub.currentPeriodEnd) throw new AppError("CONFLICT", "O período já terminou. Escolha um plano para subscrever de novo.");
     await tx.subscription.update({
@@ -586,6 +622,8 @@ export async function setCancelAtPeriodEnd(db: PrismaClient, ctx: AuthContext, c
 export async function payOverdueNow(db: PrismaClient, ctx: AuthContext, resolveGateway: BillingGatewayResolver, now = new Date()): Promise<ChargeOutcome> {
   assertCan(ctx, "subscription.manage");
   resolveGateway();
+  const current = await db.subscription.findUnique({ where: { organizationId: ctx.organizationId }, select: { plan: true } });
+  if (current?.plan === "ENTERPRISE") throw new AppError("CONFLICT", ENTERPRISE_MANAGED);
   const outcome = await renewOne(db, resolveGateway, ctx.organizationId, now, ctx.userId);
   if (outcome === null) throw new AppError("CONFLICT", "Não há nenhuma renovação por pagar.");
   if (outcome === "ENDED") throw new AppError("CONFLICT", "A subscrição terminou. Escolha um plano para subscrever de novo.");
@@ -630,6 +668,8 @@ async function renewOne(
       await endSubscription(tx, sub, now);
       return { ended: true };
     }
+    // Enterprise: nunca se cobra na aplicação; durante a tolerância espera-se que a plataforma renove o contrato.
+    if (sub.plan === "ENTERPRISE") return null;
     if (actorUserId === null && sub.lastRenewalAttemptAt && now.getTime() - sub.lastRenewalAttemptAt.getTime() < RENEWAL_RETRY_MS) {
       return null;
     }
@@ -676,7 +716,12 @@ export async function processDueSubscriptions(
     if (status !== "PENDING") counts.verified++;
   }
   const due = await db.subscription.findMany({
-    where: { status: { in: ["ACTIVE", "PAST_DUE"] }, currentPeriodEnd: { lte: now } },
+    where: {
+      status: { in: ["ACTIVE", "PAST_DUE"] },
+      currentPeriodEnd: { lte: now },
+      // Um contrato Enterprise expirado só interessa ao worker no fim da tolerância (para o terminar).
+      OR: [{ plan: { not: "ENTERPRISE" } }, { currentPeriodEnd: { lte: new Date(now.getTime() - PAST_DUE_GRACE_MS) } }],
+    },
     select: { organizationId: true },
     orderBy: { currentPeriodEnd: "asc" },
     take: limit,
@@ -700,12 +745,7 @@ export async function processDueSubscriptions(
 export async function entitlementsFor(db: DbClient, organizationIds: string[], now = new Date()): Promise<Map<string, Entitlement>> {
   const orgs = await db.organization.findMany({
     where: { id: { in: organizationIds } },
-    select: {
-      id: true,
-      status: true,
-      trialEndsAt: true,
-      subscription: { select: { plan: true, status: true, currentPeriodEnd: true, cancelAtPeriodEnd: true } },
-    },
+    select: { id: true, status: true, trialEndsAt: true, subscription: { select: ENTITLEMENT_SUBSCRIPTION_SELECT } },
   });
   return new Map(orgs.map((o) => [o.id, computeEntitlement({ organization: o, subscription: o.subscription }, now)]));
 }

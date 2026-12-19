@@ -16,12 +16,12 @@ O protótipo de referência (`planos_subscri_o_saas_per_odo_trial`) mostra três
 | Anual | 10 mensalidades ("2 meses grátis") | 10 mensalidades | — |
 | Eventos publicados em simultâneo | 2 | sem limite | sem limite |
 | Equipa de portaria (com convites pendentes) | 3 | sem limite | sem limite |
-| Subscrição | na aplicação | na aplicação | por contrato (fora desta versão) |
+| Subscrição | na aplicação | na aplicação | por contrato, atribuído pela plataforma (ADR-0020) |
 
 - Os preços em euros vêm do protótipo. **Os preços em kwanzas são uma escolha provisória** (tabela própria, sem conversão cambial) e têm de ser confirmados pelo titular.
 - **Só se anunciam capacidades que o sistema controla.** Comissão por bilhete, SAF-T, levantamento imediato, parceiros e suporte dedicado ficam fora dos cartões até existirem.
 - O catálogo está no código (`subscriptions/domain/plans.ts`). A subscrição guarda o preço do período em curso; uma mudança de tabela aplica-se na renovação seguinte.
-- O período experimental dá o produto completo (limites do Business Pro). O Enterprise aparece como "sob proposta"; a atribuição por contrato pela plataforma fica para depois.
+- O período experimental dá o produto completo (limites do Business Pro). O Enterprise aparece como "sob proposta"; a atribuição por contrato pela plataforma está no ADR-0020.
 
 ### O que depende do plano
 - **Vendas públicas** (checkout) e **publicação de eventos** exigem plano em vigor: experimental por terminar, subscrição ativa ou em tolerância.
@@ -117,7 +117,7 @@ O protótipo de referência (`planos_subscri_o_saas_per_odo_trial`) mostra três
 − Os preços em kwanzas e os limites do Starter são escolhas provisórias, a confirmar.
 − Sem email, a organização só vê uma renovação recusada ou o fim do experimental na aplicação.
 − Sem faturas certificadas nem provider real: em produção, o titular tem de decidir como cobrar até haver VN INVOICE e provider.
-− O Enterprise ainda não se atribui na plataforma. A retenção da carteira e o mínimo de levantamento por plano também não variam.
+− A retenção da carteira e o mínimo de levantamento não variam por plano. (O Enterprise passou a atribuir-se na plataforma: ADR-0020.)
 
 ## Alternativas rejeitadas
 - **Bloquear o check-in sem plano (como no protótipo).** O comprador já pagou; a entrada não pode depender da faturação da organização.

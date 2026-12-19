@@ -8,8 +8,19 @@ import type { CurrencyCode } from "@/shared/domain/money";
  * e equipa de portaria. Comissões por bilhete, SAF-T e parceiros ficam fora até existirem.
  */
 
+/** Planos que se subscrevem na aplicação. */
 export const PLAN_CODES = ["STARTER", "BUSINESS"] as const;
 export type PlanCode = (typeof PLAN_CODES)[number];
+
+/**
+ * Plano de uma subscrição: os da aplicação ou o Enterprise, atribuído pela plataforma por contrato
+ * (ADR-0020). O Enterprise não tem preço de tabela nem é cobrado na aplicação.
+ */
+export type SubscriptionPlanCode = PlanCode | "ENTERPRISE";
+
+export function planName(code: SubscriptionPlanCode): string {
+  return code === "ENTERPRISE" ? "Enterprise" : PLANS[code].name;
+}
 
 export const INTERVALS = ["MONTHLY", "ANNUAL"] as const;
 export type Interval = (typeof INTERVALS)[number];
@@ -126,17 +137,38 @@ export type EntitlementState = "TRIAL" | "TRIAL_ENDED" | "ACTIVE" | "PAST_DUE" |
 export interface EntitlementInput {
   organization: { status: "TRIAL" | "ACTIVE" | "SUSPENDED"; trialEndsAt: Date | null };
   subscription: {
-    plan: PlanCode;
+    plan: SubscriptionPlanCode;
     status: "ACTIVE" | "PAST_DUE" | "ENDED";
     currentPeriodEnd: Date;
     cancelAtPeriodEnd: boolean;
+    /** Limites do contrato Enterprise (nulo = sem limite); ignorados nos outros planos. */
+    maxActiveEvents: number | null;
+    maxGateTeam: number | null;
   } | null;
+}
+
+/** Campos da subscrição de que `computeEntitlement` precisa (para os `select` do Prisma). */
+export const ENTITLEMENT_SUBSCRIPTION_SELECT = {
+  plan: true,
+  status: true,
+  currentPeriodEnd: true,
+  cancelAtPeriodEnd: true,
+  maxActiveEvents: true,
+  maxGateTeam: true,
+} as const;
+
+/** Limites em vigor de uma subscrição: os do catálogo ou, no Enterprise, os do contrato. */
+export function subscriptionLimits(sub: { plan: SubscriptionPlanCode; maxActiveEvents: number | null; maxGateTeam: number | null }): PlanLimits {
+  if (sub.plan === "ENTERPRISE") return { maxActiveEvents: sub.maxActiveEvents, maxGateTeam: sub.maxGateTeam };
+  return PLANS[sub.plan].limits;
 }
 
 export interface Entitlement {
   state: EntitlementState;
-  plan: PlanCode | null;
+  plan: SubscriptionPlanCode | null;
   limits: PlanLimits;
+  /** Fim do período pago ou do contrato Enterprise, enquanto há plano. */
+  periodEndsAt: Date | null;
   /** Vendas públicas (checkout) e publicação de eventos. Check-in, reembolsos e levantamentos nunca dependem disto. */
   canSell: boolean;
   trialEndsAt: Date | null;
@@ -150,24 +182,27 @@ export interface Entitlement {
  */
 export function computeEntitlement(input: EntitlementInput, now: Date): Entitlement {
   const { organization: org, subscription: sub } = input;
-  const base = { trialEndsAt: org.trialEndsAt, graceEndsAt: null };
+  const base = { trialEndsAt: org.trialEndsAt, graceEndsAt: null, periodEndsAt: null };
   if (org.status === "SUSPENDED") {
     return { ...base, state: "SUSPENDED", plan: sub?.plan ?? null, limits: NO_PLAN_LIMITS, canSell: false };
   }
   if (sub && sub.status !== "ENDED") {
     const end = sub.currentPeriodEnd.getTime();
     const t = now.getTime();
+    const limits = subscriptionLimits(sub);
     if (t < end) {
-      return { ...base, state: sub.status, plan: sub.plan, limits: PLANS[sub.plan].limits, canSell: true };
+      return { ...base, state: sub.status, plan: sub.plan, limits, canSell: true, periodEndsAt: sub.currentPeriodEnd };
     }
-    // Período terminado: cancelada → acabou; senão, tolerância enquanto a renovação é cobrada.
+    // Período terminado: cancelada → acabou; senão, tolerância enquanto a renovação é cobrada
+    // (no Enterprise, enquanto a plataforma renova o contrato).
     if (!sub.cancelAtPeriodEnd && t < end + PAST_DUE_GRACE_MS) {
       return {
         ...base,
         state: "PAST_DUE",
         plan: sub.plan,
-        limits: PLANS[sub.plan].limits,
+        limits,
         canSell: true,
+        periodEndsAt: sub.currentPeriodEnd,
         graceEndsAt: new Date(end + PAST_DUE_GRACE_MS),
       };
     }
