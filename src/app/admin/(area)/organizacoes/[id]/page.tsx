@@ -2,13 +2,15 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrganizationSummary } from "@/modules/platform/application/admin";
+import { contractFormValues, organizationTimezone } from "@/modules/platform/application/enterprise";
 import { entitlementsFor } from "@/modules/subscriptions/application/subscriptions";
-import { PLANS, type PlanCode } from "@/modules/subscriptions/domain/plans";
+import { planName } from "@/modules/subscriptions/domain/plans";
 import { fmtMoney } from "@/shared/ui/format";
 import type { CurrencyCode } from "@/shared/domain/money";
+import { formatInZone, utcToZonedLocal } from "@/shared/domain/time";
 import { db } from "@/shared/infrastructure/db";
 import { Card, CardHeader, PageHeader, StatusPill } from "@/shared/ui/primitives";
-import { ExtendTrialForm, ReactivateOrgForm, SuspendOrgForm } from "../../../forms";
+import { EndEnterpriseForm, EnterpriseContractForm, ExtendTrialForm, ReactivateOrgForm, SuspendOrgForm } from "../../../forms";
 import { requirePlatform } from "../../../platform-session";
 import { AUDIT_LABELS, OrgStatusPill, PlanPill } from "../../status";
 
@@ -25,6 +27,14 @@ export default async function OrganizationDetailPage({ params }: { params: Promi
   const { org, organizers, history } = summary;
   const ent = (await entitlementsFor(db, [org.id])).get(org.id);
   const sub = org.subscription;
+  const tz = organizationTimezone(org.country);
+  const localDate = (d: Date) => formatInZone(d, tz, { dateStyle: "medium", timeStyle: undefined });
+  // Fim do contrato guardado como 00:00 do dia seguinte: mostra-se o último dia válido.
+  const lastDay = (end: Date) => localDate(new Date(end.getTime() - 60_000));
+  const liveSub = sub && sub.status !== "ENDED" && ent && ent.state !== "ENDED" && ent.state !== "TRIAL_ENDED" ? sub : null;
+  const enterprise = liveSub?.plan === "ENTERPRISE" ? liveSub : null;
+  const today = utcToZonedLocal(new Date(), tz).slice(0, 10);
+  const inAppToReplace = liveSub && liveSub.plan !== "ENTERPRISE" ? liveSub : null;
 
   return (
     <div className="space-y-6">
@@ -45,17 +55,38 @@ export default async function OrganizationDetailPage({ params }: { params: Promi
             <dd className="font-semibold">{org.trialEndsAt ? date.format(org.trialEndsAt) : "—"}</dd>
             <dt className="text-on-surface-variant">Plano</dt>
             <dd><PlanPill ent={ent} /></dd>
-            {sub && sub.status !== "ENDED" && (
+            {enterprise ? (
               <>
-                <dt className="text-on-surface-variant">Subscrição</dt>
+                <dt className="text-on-surface-variant">Contrato</dt>
                 <dd className="font-semibold">
-                  {PLANS[sub.plan as PlanCode].name} {sub.interval === "ANNUAL" ? "anual" : "mensal"} · {fmtMoney(sub.priceMinor, sub.currency as CurrencyCode)}
+                  <span className="break-all">{enterprise.contractReference}</span>
                   <span className="block text-xs font-normal text-muted">
-                    {sub.cancelAtPeriodEnd ? "Termina" : "Renova"} a {date.format(sub.currentPeriodEnd)}
-                    {sub.isSimulated ? " · simulada" : ""}
+                    Válido até {lastDay(enterprise.currentPeriodEnd)} · {fmtMoney(enterprise.priceMinor, enterprise.currency as CurrencyCode)}{" "}
+                    {enterprise.interval === "ANNUAL" ? "por ano" : "por mês"}, fora da aplicação
+                  </span>
+                </dd>
+                <dt className="text-on-surface-variant">Limites do contrato</dt>
+                <dd className="font-semibold">
+                  {enterprise.maxActiveEvents === null ? "Eventos sem limite" : `${enterprise.maxActiveEvents} eventos em simultâneo`}
+                  <span className="block text-xs font-normal text-muted">
+                    {enterprise.maxGateTeam === null ? "Equipa de portaria sem limite" : `${enterprise.maxGateTeam} pessoas na portaria`}
                   </span>
                 </dd>
               </>
+            ) : (
+              sub &&
+              sub.status !== "ENDED" && (
+                <>
+                  <dt className="text-on-surface-variant">Subscrição</dt>
+                  <dd className="font-semibold">
+                    {planName(sub.plan)} {sub.interval === "ANNUAL" ? "anual" : "mensal"} · {fmtMoney(sub.priceMinor, sub.currency as CurrencyCode)}
+                    <span className="block text-xs font-normal text-muted">
+                      {sub.cancelAtPeriodEnd ? "Termina" : "Renova"} a {date.format(sub.currentPeriodEnd)}
+                      {sub.isSimulated ? " · simulada" : ""}
+                    </span>
+                  </dd>
+                </>
+              )
             )}
             <dt className="text-on-surface-variant">Membros · eventos · pedidos</dt>
             <dd className="font-semibold tabular">{org._count.memberships} · {org._count.events} · {org._count.orders}</dd>
@@ -93,6 +124,54 @@ export default async function OrganizationDetailPage({ params }: { params: Promi
           )}
         </Card>
       </div>
+
+      <Card>
+        <CardHeader eyebrow="Plano Enterprise" title={enterprise ? "Contrato Enterprise" : "Atribuir Enterprise"} />
+        {org.status === "SUSPENDED" ? (
+          <p className="text-sm text-on-surface-variant">Reative a organização antes de atribuir ou alterar o Enterprise.</p>
+        ) : enterprise ? (
+          <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
+            <div>
+              {ent?.state === "PAST_DUE" && (
+                <p className="mb-4 rounded-xl bg-warning-bg px-4 py-3 text-sm text-warning-ink">
+                  O contrato expirou a {lastDay(enterprise.currentPeriodEnd)}. A organização continua a vender até{" "}
+                  {ent.graceEndsAt ? localDate(ent.graceEndsAt) : "ao fim da tolerância"}; para o renovar, escolha uma data nova.
+                </p>
+              )}
+              <EnterpriseContractForm
+                organizationId={org.id}
+                mode="update"
+                currency={org.baseCurrency}
+                minDate={today}
+                defaults={contractFormValues(enterprise, org.country)}
+              />
+            </div>
+            <div className="border-t border-divider pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+              <h3 className="mb-3 font-semibold">Terminar o contrato</h3>
+              <EndEnterpriseForm organizationId={org.id} />
+            </div>
+          </div>
+        ) : (
+          <div className="max-w-3xl">
+            <p className="mb-4 text-sm text-on-surface-variant">
+              O contrato é negociado e assinado fora da aplicação. Aqui ficam a validade, os limites e a referência. O valor nunca é cobrado na aplicação e não
+              há renovação automática: no fim, a organização tem 7 dias de tolerância para o contrato ser renovado.
+            </p>
+            <EnterpriseContractForm
+              organizationId={org.id}
+              mode="assign"
+              currency={org.baseCurrency}
+              minDate={today}
+              defaults={{ contractReference: "", validUntil: "", interval: "ANNUAL", price: "", maxActiveEvents: "", maxGateTeam: "" }}
+              replaceNotice={
+                inAppToReplace
+                  ? `A subscrição ${planName(inAppToReplace.plan)} em curso (paga até ${date.format(inAppToReplace.currentPeriodEnd)}) é substituída já. O valor do período por usar não é devolvido automaticamente: acerte-o no contrato.`
+                  : undefined
+              }
+            />
+          </div>
+        )}
+      </Card>
 
       <Card>
         <CardHeader eyebrow="Auditoria" title="Histórico da plataforma" />

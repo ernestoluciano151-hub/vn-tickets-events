@@ -11,6 +11,7 @@ import {
   reactivateOrganization,
   suspendOrganization,
 } from "@/modules/platform/application/admin";
+import { assignEnterprise, endEnterprise, updateEnterprise } from "@/modules/platform/application/enterprise";
 import { formValues, toActionError } from "@/shared/application/action-helpers";
 import type { ActionState } from "@/shared/application/action-state";
 import { AppError } from "@/shared/domain/errors";
@@ -88,6 +89,59 @@ export async function extendTrialAction(_prev: ActionState, form: FormData): Pro
     });
     revalidatePath(orgPath(form.get("organizationId")));
     return { ok: true, message: `Período experimental prolongado até ${new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium" }).format(until)}.` };
+  } catch (error) {
+    return toActionError(error, values);
+  }
+}
+
+const fullDate = new Intl.DateTimeFormat("pt-PT", { dateStyle: "long" });
+
+function contractInput(form: FormData) {
+  const field = (k: string) => form.get(k) ?? undefined;
+  return {
+    organizationId: field("organizationId"),
+    contractReference: field("contractReference"),
+    validUntil: field("validUntil"),
+    interval: field("interval"),
+    price: field("price"),
+    maxActiveEvents: field("maxActiveEvents"),
+    maxGateTeam: field("maxGateTeam"),
+    reason: field("reason"),
+  };
+}
+
+export async function assignEnterpriseAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const values = formValues(form);
+  try {
+    const { replacedPlan } = await assignEnterprise(db, await platformActor(), contractInput(form));
+    revalidatePath(orgPath(form.get("organizationId")));
+    const validUntil = String(form.get("validUntil") ?? "");
+    return {
+      ok: true,
+      message: `Enterprise atribuído até ${fullDate.format(new Date(`${validUntil}T12:00:00Z`))}.${replacedPlan ? ` A subscrição ${replacedPlan} foi substituída.` : ""}`,
+    };
+  } catch (error) {
+    return toActionError(error, values);
+  }
+}
+
+export async function updateEnterpriseAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const values = formValues(form);
+  try {
+    await updateEnterprise(db, await platformActor(), contractInput(form));
+    revalidatePath(orgPath(form.get("organizationId")));
+    return { ok: true, message: "Contrato Enterprise atualizado." };
+  } catch (error) {
+    return toActionError(error, values);
+  }
+}
+
+export async function endEnterpriseAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const values = formValues(form);
+  try {
+    await endEnterprise(db, await platformActor(), { organizationId: form.get("organizationId"), reason: form.get("reason") });
+    revalidatePath(orgPath(form.get("organizationId")));
+    return { ok: true, message: "Contrato Enterprise terminado. A bilheteira pública da organização fechou." };
   } catch (error) {
     return toActionError(error, values);
   }
