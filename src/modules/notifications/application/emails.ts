@@ -179,13 +179,23 @@ export async function queueSubscriptionRenewalFailedEmail(client: DbClient, char
   });
 }
 
-export async function queueSubscriptionEndedEmail(client: DbClient, sub: { id: string; organizationId: string }): Promise<void> {
+/** Motivo guardado nos parâmetros: a linha da subscrição pode ser reutilizada antes de o email sair. */
+export type SubscriptionEndedReason = "cancelled" | "unpaid" | "contract_expired" | "contract_terminated";
+
+export async function queueSubscriptionEndedEmail(
+  client: DbClient,
+  sub: { id: string; organizationId: string },
+  reason: SubscriptionEndedReason,
+  endedAt: Date,
+): Promise<void> {
+  const contract = reason === "contract_expired" || reason === "contract_terminated";
   await queueOrganizationNotice(client, {
     organizationId: sub.organizationId,
     template: "SUBSCRIPTION_ENDED",
-    subject: "A subscrição terminou",
-    key: `subscription-ended:${sub.id}`,
-    params: { subscriptionId: sub.id },
+    subject: contract ? "O contrato Enterprise terminou" : "A subscrição terminou",
+    // A linha da subscrição é reutilizada (subscrever de novo): o fim de cada período tem a sua chave.
+    key: `subscription-ended:${sub.id}:${endedAt.toISOString()}`,
+    params: { subscriptionId: sub.id, reason },
     roles: MONEY_PEOPLE,
   });
 }
@@ -243,6 +253,13 @@ export async function queueTrialEndingNotices(db: PrismaClient, now = new Date()
 const zoneOf = (country: string) => (country === "AO" ? "Africa/Luanda" : "Europe/Lisbon");
 const day = (d: Date, tz: string) => formatInZone(d, tz, { dateStyle: "long", timeStyle: undefined });
 const amount = (minor: bigint, currency: string) => formatMoney(money(minor, currency as CurrencyCode));
+
+const optionalStr = (params: Prisma.JsonValue, key: string): string | null => {
+  const v = params && typeof params === "object" && !Array.isArray(params) ? (params as Record<string, unknown>)[key] : undefined;
+  return typeof v === "string" ? v : null;
+};
+
+const ENDED_REASONS: readonly SubscriptionEndedReason[] = ["cancelled", "unpaid", "contract_expired", "contract_terminated"];
 
 const str = (params: Prisma.JsonValue, key: string): string => {
   const v = params && typeof params === "object" && !Array.isArray(params) ? (params as Record<string, unknown>)[key] : undefined;
@@ -363,11 +380,14 @@ export async function renderEmail(db: DbClient, msg: Pick<EmailMessage, "templat
     }
     case "SUBSCRIPTION_ENDED": {
       const sub = await db.subscription.findUniqueOrThrow({ where: { id: str(p, "subscriptionId") }, include: { organization: true } });
+      // Emails antigos não têm o motivo: deduz-se da subscrição, como antes.
+      const given = optionalStr(p, "reason");
+      const reason: SubscriptionEndedReason = ENDED_REASONS.find((r) => r === given) ?? (sub.cancelAtPeriodEnd ? "cancelled" : "unpaid");
       return {
         content: T.subscriptionEndedEmail({
           name: await userName(str(p, "userId")),
           organization: sub.organization.name,
-          cancelled: sub.cancelAtPeriodEnd,
+          reason,
           url: url("/app/plano"),
         }),
       };

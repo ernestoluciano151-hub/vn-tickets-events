@@ -175,14 +175,23 @@ export function subscriptionRenewalFailedEmail(d: { name: string; organization: 
   ]);
 }
 
-export function subscriptionEndedEmail(d: { name: string; organization: string; cancelled: boolean; url: string }): EmailContent {
-  return compose("A subscrição terminou", `${d.organization}: a bilheteira pública fechou.`, [
+const SUBSCRIPTION_ENDED_TEXT: Record<"cancelled" | "unpaid" | "contract_expired" | "contract_terminated", (org: string) => string> = {
+  cancelled: (org) => `A subscrição de ${org} terminou, como pedido.`,
+  unpaid: (org) => `A subscrição de ${org} terminou por falta de pagamento.`,
+  contract_expired: (org) => `O contrato Enterprise de ${org} chegou ao fim e não foi renovado.`,
+  contract_terminated: (org) => `A equipa VN TICKETS terminou o contrato Enterprise de ${org}.`,
+};
+
+export function subscriptionEndedEmail(d: {
+  name: string;
+  organization: string;
+  reason: keyof typeof SUBSCRIPTION_ENDED_TEXT;
+  url: string;
+}): EmailContent {
+  const contract = d.reason === "contract_expired" || d.reason === "contract_terminated";
+  return compose(contract ? "O contrato Enterprise terminou" : "A subscrição terminou", `${d.organization}: a bilheteira pública fechou.`, [
     { p: `Olá ${d.name},` },
-    {
-      p: d.cancelled
-        ? `A subscrição de ${d.organization} terminou, como pedido.`
-        : `A subscrição de ${d.organization} terminou por falta de pagamento.`,
-    },
+    { p: SUBSCRIPTION_ENDED_TEXT[d.reason](d.organization) },
     { p: "A bilheteira pública está fechada e não é possível publicar eventos. O check-in dos bilhetes vendidos, os reembolsos e os levantamentos continuam." },
     { button: { label: "Escolher plano", url: d.url } },
   ]);

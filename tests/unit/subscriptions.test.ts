@@ -6,6 +6,7 @@ import {
   computeEntitlement,
   listPriceMinor,
   periodEnd,
+  planName,
   upgradeProrationMinor,
 } from "@/modules/subscriptions/domain/plans";
 
@@ -48,11 +49,13 @@ describe("preços e períodos", () => {
 
 describe("direitos do plano", () => {
   const org = (trialEndsAt: Date | null, status: "TRIAL" | "ACTIVE" | "SUSPENDED" = "TRIAL") => ({ status, trialEndsAt });
-  const sub = (over: Partial<{ plan: "STARTER" | "BUSINESS"; status: "ACTIVE" | "PAST_DUE" | "ENDED"; currentPeriodEnd: Date; cancelAtPeriodEnd: boolean }> = {}) => ({
-    plan: "STARTER" as const,
-    status: "ACTIVE" as const,
+  const sub = (over: Partial<{ plan: "STARTER" | "BUSINESS" | "ENTERPRISE"; maxActiveEvents: number | null; maxGateTeam: number | null; status: "ACTIVE" | "PAST_DUE" | "ENDED"; currentPeriodEnd: Date; cancelAtPeriodEnd: boolean }> = {}) => ({
+    plan: "STARTER" as "STARTER" | "BUSINESS" | "ENTERPRISE",
+    status: "ACTIVE" as "ACTIVE" | "PAST_DUE" | "ENDED",
     currentPeriodEnd: new Date(now.getTime() + 10 * DAY),
     cancelAtPeriodEnd: false,
+    maxActiveEvents: null as number | null,
+    maxGateTeam: null as number | null,
     ...over,
   });
 
@@ -81,6 +84,25 @@ describe("direitos do plano", () => {
     expect(over).toMatchObject({ state: "ENDED", canSell: false });
     const cancelled = computeEntitlement({ organization: org(null, "ACTIVE"), subscription: sub({ currentPeriodEnd: ended, cancelAtPeriodEnd: true }) }, now);
     expect(cancelled).toMatchObject({ state: "ENDED", canSell: false });
+  });
+
+  it("Enterprise: limites do contrato (nulo = sem limite) e tolerância de 7 dias depois de expirar", () => {
+    const enterprise = sub({ plan: "ENTERPRISE", maxActiveEvents: 25, maxGateTeam: null });
+    expect(computeEntitlement({ organization: org(null, "ACTIVE"), subscription: enterprise }, now)).toMatchObject({
+      state: "ACTIVE",
+      plan: "ENTERPRISE",
+      canSell: true,
+      limits: { maxActiveEvents: 25, maxGateTeam: null },
+      periodEndsAt: enterprise.currentPeriodEnd,
+    });
+    // Os limites próprios só valem no Enterprise.
+    expect(computeEntitlement({ organization: org(null, "ACTIVE"), subscription: sub({ maxActiveEvents: 99 }) }, now).limits.maxActiveEvents).toBe(2);
+    const expired = sub({ plan: "ENTERPRISE", maxActiveEvents: 25, currentPeriodEnd: new Date(now.getTime() - DAY) });
+    expect(computeEntitlement({ organization: org(null, "ACTIVE"), subscription: expired }, now)).toMatchObject({ state: "PAST_DUE", canSell: true, limits: { maxActiveEvents: 25 } });
+    const over = sub({ plan: "ENTERPRISE", currentPeriodEnd: new Date(now.getTime() - 8 * DAY) });
+    expect(computeEntitlement({ organization: org(null, "ACTIVE"), subscription: over }, now)).toMatchObject({ state: "ENDED", canSell: false, plan: null });
+    expect(planName("ENTERPRISE")).toBe("Enterprise");
+    expect(planName("BUSINESS")).toBe("Business Pro");
   });
 
   it("organização suspensa nunca vende, mesmo com plano pago", () => {
