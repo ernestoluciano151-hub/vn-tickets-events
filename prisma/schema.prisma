@@ -983,6 +983,7 @@ enum EmailTemplate {
   PAYOUT_PAID
   PAYOUT_REJECTED
   TEAM_INVITATION
+  ENTERPRISE_CONTRACT_ENDING
 }
 
 enum EmailStatus {

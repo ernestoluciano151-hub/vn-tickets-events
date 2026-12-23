@@ -14,7 +14,7 @@
 import { writeFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { Redis } from "ioredis";
-import { processEmailQueue, queueTrialEndingNotices } from "../src/modules/notifications/application/emails";
+import { processEmailQueue, queueEnterpriseContractNotices, queueTrialEndingNotices } from "../src/modules/notifications/application/emails";
 import { getEmailGateway } from "../src/modules/notifications/infrastructure/registry";
 import { processDueSubscriptions } from "../src/modules/subscriptions/application/subscriptions";
 import { getSubscriptionBillingGateway } from "../src/modules/subscriptions/infrastructure/registry";
@@ -106,6 +106,8 @@ async function main() {
         if (subs.renewed + subs.failed + subs.ended + subs.verified > 0) logger.info("subscriptions.processed", subs);
         const notices = await queueTrialEndingNotices(db);
         if (notices > 0) logger.info("email.trial_notices_queued", { count: notices });
+        const contractNotices = await queueEnterpriseContractNotices(db);
+        if (contractNotices > 0) logger.info("email.enterprise_notices_queued", { count: contractNotices });
       }
       if (emailDeps && Date.now() - lastEmailSweep > EMAIL_SWEEP_MS) {
         lastEmailSweep = Date.now();

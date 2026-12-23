@@ -69,4 +69,4 @@ CSP com nonce por pedido (`src/proxy.ts`), HSTS em produção, `X-Frame-Options:
 
 ## Decisões
 
-Ver `docs/decisions/` (ADR-0001 a ADR-0020).
+Ver `docs/decisions/` (ADR-0001 a ADR-0021).

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parsePasswordResetToken, passwordResetToken } from "@/modules/identity/domain/password-reset-token";
-import { EMAIL_MAX_ATTEMPTS, EMAIL_RETRY_DELAYS_MS, retryDelayMs } from "@/modules/notifications/application/emails";
-import { escapeHtml, orderTicketsEmail, refundRejectedEmail } from "@/modules/notifications/domain/templates";
+import { EMAIL_MAX_ATTEMPTS, EMAIL_RETRY_DELAYS_MS, enterpriseNoticeWindow, retryDelayMs } from "@/modules/notifications/application/emails";
+import { enterpriseContractEndingEmail, escapeHtml, orderTicketsEmail, refundRejectedEmail } from "@/modules/notifications/domain/templates";
 
 const SECRET = "s".repeat(40);
 const ID = "3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b";
@@ -65,5 +65,34 @@ describe("novas tentativas", () => {
     expect(retryDelayMs(EMAIL_MAX_ATTEMPTS - 1)).toBe(EMAIL_RETRY_DELAYS_MS.at(-1));
     expect(EMAIL_RETRY_DELAYS_MS).toHaveLength(EMAIL_MAX_ATTEMPTS - 1);
     expect([...EMAIL_RETRY_DELAYS_MS]).toEqual([...EMAIL_RETRY_DELAYS_MS].sort((a, b) => a - b));
+  });
+});
+
+describe("avisos do contrato Enterprise", () => {
+  const end = new Date("2027-12-31T00:00:00Z");
+  const at = (hoursBefore: number) => enterpriseNoticeWindow(end, new Date(end.getTime() - hoursBefore * 3600_000));
+
+  it("escolhe a janela mais curta em que o contrato está", () => {
+    expect(at(31 * 24)).toBeNull();
+    expect(at(30 * 24)).toBe("30d");
+    expect(at(8 * 24)).toBe("30d");
+    expect(at(7 * 24)).toBe("7d");
+    expect(at(25)).toBe("7d");
+    expect(at(24)).toBe("1d");
+    expect(at(1)).toBe("1d");
+    expect(at(0)).toBe("expired");
+    expect(at(-6 * 24)).toBe("expired");
+    expect(at(-7 * 24)).toBeNull(); // acabou a tolerância: o worker termina o contrato
+  });
+
+  it("escapa a referência e o nome da organização e não mostra contrato vazio", () => {
+    const base = { name: "Ana", organization: "<Org>", validUntil: "31 de dezembro de 2027", graceUntil: "7 de janeiro de 2028", url: "https://x.test/app/plano" };
+    const c = enterpriseContractEndingEmail({ ...base, reference: "CT<1>", expired: false });
+    expect(c.html).toContain("CT&lt;1&gt;");
+    expect(c.html).not.toContain("<Org>");
+    expect(c.text).toContain("Contrato: CT<1>");
+    const e = enterpriseContractEndingEmail({ ...base, reference: "", expired: true });
+    expect(e.subject).toBe("O contrato Enterprise expirou");
+    expect(e.text).not.toContain("Contrato:");
   });
 });

@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import { Building2, CalendarCheck, Check, Gem, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { requireAuth } from "@/modules/identity/infrastructure/next-session";
+import { ENTERPRISE_NOTICE_WINDOWS } from "@/modules/notifications/application/emails";
 import { type ChargeRow, getSubscriptionOverview } from "@/modules/subscriptions/application/subscriptions";
 import {
   ANNUAL_MONTHS_CHARGED,
@@ -14,6 +15,7 @@ import {
   classifyChange,
   daysUntil,
   listPriceMinor,
+  PAST_DUE_GRACE_MS,
   planName,
   upgradeProrationMinor,
 } from "@/modules/subscriptions/domain/plans";
@@ -282,12 +284,21 @@ function StatusBanner({ o, date, dateTime, now }: { o: Overview; date: (d: Date)
   if ((ent.state === "ACTIVE" || ent.state === "PAST_DUE") && sub && ent.plan === "ENTERPRISE") {
     // O fim é guardado como 00:00 do dia seguinte: mostra-se o último dia do contrato.
     const lastDay = date(new Date(sub.currentPeriodEnd.getTime() - 60_000));
+    const graceLastDay = date(new Date(sub.currentPeriodEnd.getTime() + PAST_DUE_GRACE_MS - 60_000));
+    // Os mesmos 30 dias dos avisos por email (ADR-0021).
+    const endingSoon = ent.state === "ACTIVE" && sub.currentPeriodEnd.getTime() - now.getTime() <= ENTERPRISE_NOTICE_WINDOWS[0].withinMs;
     return (
       <div className="mb-6 space-y-4">
         {ent.state === "PAST_DUE" && (
           <Alert tone="warning" title="Contrato por renovar">
-            O contrato Enterprise terminou a {lastDay}. A bilheteira continua aberta até {ent.graceEndsAt ? date(ent.graceEndsAt) : "ao fim da tolerância"};
-            fale com a equipa VN TICKETS para o renovar. Depois disso, pode escolher um plano aqui.
+            O contrato Enterprise terminou a {lastDay}. A bilheteira continua aberta até {graceLastDay}, inclusive; fale com a equipa VN TICKETS
+            para o renovar. Depois disso, pode escolher um plano aqui.
+          </Alert>
+        )}
+        {endingSoon && (
+          <Alert tone="brand" title={`Contrato válido até ${lastDay}, inclusive`}>
+            O contrato Enterprise não se renova sozinho. Fale com a equipa VN TICKETS para o renovar a tempo; sem renovação, a bilheteira fica
+            aberta até {graceLastDay}, inclusive.
           </Alert>
         )}
         <Card>

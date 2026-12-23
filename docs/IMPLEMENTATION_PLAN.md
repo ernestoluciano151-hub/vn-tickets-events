@@ -12,7 +12,7 @@ Atualizado: 2026-12-15.
 | Geração de `.env` com segredos aleatórios | done | `npm run setup:env` — recusa sobrescrever, nunca imprime |
 | Prisma schema + migrações + constraints SQL | done | CHECK, índices únicos parciais, trigger append-only no ledger |
 | Logger JSON com redação de segredos | done | |
-| Lint, typecheck, testes (Vitest unit + integração) | done | 276 testes |
+| Lint, typecheck, testes (Vitest unit + integração) | done | 281 testes |
 | Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
 | Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
 | Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
@@ -47,7 +47,7 @@ Atualizado: 2026-12-15.
 | Super-admin da plataforma (área separada) | done | ADR-0011 — `/admin` com 2FA obrigatória e reconfirmação a cada 60 min; organizações (suspender, reativar, prolongar período experimental, atribuir/alterar/terminar contrato Enterprise — ADR-0020) com motivo auditado; auditoria; sem acesso a dados pessoais dos tenants; atribuição só por CLI (`npm run admin:super`) |
 | 2FA (TOTP) para organizadores e super-admin | done | ADR-0011 — RFC 6238, segredo cifrado (AES-256-GCM), anti-reutilização, 10 códigos de recuperação, login em dois passos (também nos convites), página `/conta/seguranca` com sessões ativas. Política "2FA obrigatória por organização" e passkeys ficam para depois |
 | Recuperação de password | done (simulado) | ADR-0018 — link de uso único (60 min, token derivado por HMAC, não guardado), termina as sessões, mantém a 2FA; entrega real requer fornecedor de email aprovado |
-| Envio de bilhetes por email | done (simulado) | ADR-0018 — fila na BD na transação do pagamento, envio pelo worker com novas tentativas; também reembolsos, fim do experimental, renovação recusada e levantamentos. Caixa de correio da plataforma em `/admin/emails`; entrega real requer fornecedor aprovado (`docs/integrations/email.md`) |
+| Envio de bilhetes por email | done (simulado) | ADR-0018 — fila na BD na transação do pagamento, envio pelo worker com novas tentativas; também reembolsos, fim do experimental, renovação recusada, fim do contrato Enterprise (ADR-0021) e levantamentos. Caixa de correio da plataforma em `/admin/emails`; entrega real requer fornecedor aprovado (`docs/integrations/email.md`) |
 | Check-in offline (PWA, lista local, sync) | done | ADR-0009 — decisão provisória por hash do QR, fila em IndexedDB, sincronização idempotente, conflitos visíveis no dashboard; service worker só em `/app/checkin`. Verificado em Chromium com rede desligada (build de produção) |
 | Tempo real por SSE | done | ADR-0008 — sinais via outbox → Redis → SSE; fallback para polling |
 | Cupões de desconto | done | ADR-0012 — por evento, percentagem ou valor fixo, lotes abrangidos, limite garantido sob concorrência (reserva no checkout, libertação ao expirar/cancelar), validade, ativar/desativar, auditoria; página `/app/eventos/:id/cupoes`. Sem cupões de 100% nem cumulação |
@@ -61,7 +61,7 @@ Atualizado: 2026-12-15.
 | Multicaixa Express / referência (AO) | blocked | Requer contrato, documentação oficial e credenciais sandbox |
 | MB WAY / Multibanco / cartão (PT) | blocked | Idem — ver `SERVICE_LANDSCAPE.md` |
 | Faturação certificada (AGT / AT) | blocked | Requer software/fornecedor certificado; **não** declarar conformidade |
-| Subscrições SaaS (planos) | done | ADR-0017 — Starter e Business Pro (mensal/anual = 10 mensalidades); Enterprise por contrato, atribuído pela plataforma (ADR-0020: limites próprios, sem cobrança na aplicação, 7 dias de tolerância no fim), catálogo no código; sem plano em vigor (experimental terminado, subscrição terminada, suspensão) o checkout e a publicação fecham e o evento sai da listagem, mas check-in, reembolsos e levantamentos continuam; limites no servidor (eventos publicados em simultâneo, equipa de portaria); subscrever durante o experimental não o encurta; subida imediata com rateio, descida/ciclo na renovação, cancelamento no fim do período; renovação pelo worker com 7 dias de tolerância. Cobrança só simulada; cobranças não são faturas (VN INVOICE). Preços em kwanzas provisórios |
+| Subscrições SaaS (planos) | done | ADR-0017 — Starter e Business Pro (mensal/anual = 10 mensalidades); Enterprise por contrato, atribuído pela plataforma (ADR-0020: limites próprios, sem cobrança na aplicação, 7 dias de tolerância no fim; ADR-0021: avisos por email a 30, 7 e 1 dia e na tolerância, lista "Contratos a terminar" na plataforma), catálogo no código; sem plano em vigor (experimental terminado, subscrição terminada, suspensão) o checkout e a publicação fecham e o evento sai da listagem, mas check-in, reembolsos e levantamentos continuam; limites no servidor (eventos publicados em simultâneo, equipa de portaria); subscrever durante o experimental não o encurta; subida imediata com rateio, descida/ciclo na renovação, cancelamento no fim do período; renovação pelo worker com 7 dias de tolerância. Cobrança só simulada; cobranças não são faturas (VN INVOICE). Preços em kwanzas provisórios |
 
 ## Fase 4 — Produção
 
