@@ -3,9 +3,15 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { publishEvent } from "@/modules/events/application/events";
 import { createInvitation } from "@/modules/identity/application/team";
 import type { AuthContext } from "@/modules/identity/domain/auth-context";
-import { renderEmail } from "@/modules/notifications/application/emails";
+import { queueEnterpriseContractNotices, renderEmail } from "@/modules/notifications/application/emails";
 import type { PlatformActor } from "@/modules/platform/application/admin";
-import { assignEnterprise, contractEnd, endEnterprise, updateEnterprise } from "@/modules/platform/application/enterprise";
+import {
+  assignEnterprise,
+  contractEnd,
+  endEnterprise,
+  listEnterpriseContractsEnding,
+  updateEnterprise,
+} from "@/modules/platform/application/enterprise";
 import {
   changePlan,
   getSubscriptionOverview,
@@ -18,7 +24,7 @@ import {
 import type { SubscriptionBillingGateway } from "@/modules/subscriptions/domain/billing-gateway";
 import { MockSubscriptionBillingGateway } from "@/modules/subscriptions/infrastructure/mock-billing-gateway";
 import { utcToZonedLocal } from "@/shared/domain/time";
-import { INVITE_DEPS, ORDER_SECRET, createOrgWithUser, createPublishedEvent, db, resetDb } from "../support/factories";
+import { INVITE_DEPS, ORDER_SECRET, addMember, createOrgWithUser, createPublishedEvent, db, resetDb } from "../support/factories";
 
 beforeEach(resetDb);
 afterAll(() => db.$disconnect());
@@ -295,5 +301,115 @@ describe("Enterprise atribuído pela plataforma", () => {
     await expect(db.subscription.update({ where, data: { cancelAtPeriodEnd: true } })).rejects.toThrow();
     await expect(db.subscription.update({ where, data: { maxGateTeam: 0 } })).rejects.toThrow();
     await expect(db.subscription.update({ where, data: { plan: "BUSINESS" } })).rejects.toThrow();
+  });
+});
+
+/* ------------------------------------------------------ avisos (ADR-0021) */
+
+const EMAIL_DEPS = { appUrl: "https://bilhetes.exemplo.test", linkSecret: ORDER_SECRET };
+
+async function setContractEnd(organizationId: string, end: Date) {
+  await db.subscription.update({
+    where: { organizationId },
+    data: { currentPeriodStart: new Date(end.getTime() - 90 * DAY), currentPeriodEnd: end },
+  });
+}
+
+async function renderText(id: string) {
+  const msg = await db.emailMessage.findUniqueOrThrow({ where: { id } });
+  return renderEmail(db, msg, EMAIL_DEPS);
+}
+
+describe("Enterprise — avisos do fim do contrato", () => {
+  it("avisa a 30, 7 e 1 dia e uma vez na tolerância; só quem trata do dinheiro e uma vez por janela", async () => {
+    const ctx = await createOrgWithUser();
+    const finance = await addMember(ctx, "FINANCE_OFFICER");
+    await addMember(ctx, "GATE_OPERATOR");
+    const admin = await superAdmin();
+    await assignEnterprise(db, admin, terms(ctx.organizationId));
+    expect(await queueEnterpriseContractNotices(db)).toBe(0); // longe do fim
+
+    const end = new Date(Date.now() + 20 * DAY);
+    await setContractEnd(ctx.organizationId, end);
+    expect(await queueEnterpriseContractNotices(db)).toBe(2);
+    expect(await queueEnterpriseContractNotices(db)).toBe(0);
+    const first = await db.emailMessage.findMany({ where: { template: "ENTERPRISE_CONTRACT_ENDING" } });
+    expect(first.map((m) => m.toEmail).sort()).toEqual([ctx.userEmail, finance.userEmail].map((e) => e.toLowerCase()).sort());
+    expect(first[0].subject).toBe("O contrato Enterprise está a terminar");
+    const soon = await renderText(first[0].id);
+    if (!("content" in soon)) throw new Error("esperava conteúdo");
+    expect(soon.content.subject).toMatch(/^O contrato Enterprise é válido até /);
+    expect(soon.content.text).toContain("inclusive, e não se renova sozinho");
+    expect(soon.content.text).toContain("Contrato: CT-2027/014");
+    expect(soon.content.text).toContain("https://bilhetes.exemplo.test/app/plano");
+
+    expect(await queueEnterpriseContractNotices(db, new Date(end.getTime() - 5 * DAY))).toBe(2); // 7 dias
+    expect(await queueEnterpriseContractNotices(db, new Date(end.getTime() - 12 * 3600_000))).toBe(2); // 1 dia
+    expect(await queueEnterpriseContractNotices(db, new Date(end.getTime() - 6 * 3600_000))).toBe(0);
+    expect(await queueEnterpriseContractNotices(db, new Date(end.getTime() + DAY))).toBe(2); // tolerância
+    expect(await queueEnterpriseContractNotices(db, new Date(end.getTime() + 3 * DAY))).toBe(0);
+    expect(await queueEnterpriseContractNotices(db, new Date(end.getTime() + 8 * DAY))).toBe(0); // já devia ter terminado
+
+    const keys = (await db.emailMessage.findMany({ where: { template: "ENTERPRISE_CONTRACT_ENDING" }, select: { params: true } })).map(
+      (m) => (m.params as { window: string }).window,
+    );
+    expect(keys.sort()).toEqual(["1d", "1d", "30d", "30d", "7d", "7d", "expired", "expired"]);
+
+    const expired = await db.emailMessage.findFirstOrThrow({ where: { template: "ENTERPRISE_CONTRACT_ENDING", subject: "O contrato Enterprise expirou" } });
+    // O contrato ainda tem a mesma validade: o aviso de tolerância sai (o worker é que decide quando).
+    const late = await renderText(expired.id);
+    if (!("content" in late)) throw new Error("esperava conteúdo");
+    expect(late.content.subject).toBe("O contrato Enterprise expirou");
+    expect(late.content.text).toContain("ainda não foi renovado");
+    expect(late.content.text).toContain("A bilheteira continua aberta até");
+  });
+
+  it("renovar volta a armar os avisos e os pendentes deixam de sair; terminado ou suspenso, não avisa", async () => {
+    const ctx = await createOrgWithUser();
+    const admin = await superAdmin();
+    await assignEnterprise(db, admin, terms(ctx.organizationId));
+    await setContractEnd(ctx.organizationId, new Date(Date.now() + 20 * DAY));
+    expect(await queueEnterpriseContractNotices(db)).toBe(1);
+    const stale = await db.emailMessage.findFirstOrThrow({ where: { template: "ENTERPRISE_CONTRACT_ENDING" } });
+
+    // Renovado para outra data ainda dentro dos 30 dias: o aviso antigo é saltado e sai um novo.
+    await updateEnterprise(db, admin, terms(ctx.organizationId, { validUntil: localDay(25) }));
+    expect(await renderText(stale.id)).toEqual({ skip: "O contrato foi renovado, alterado ou terminou." });
+    expect(await queueEnterpriseContractNotices(db)).toBe(1);
+    const fresh = await db.emailMessage.findFirstOrThrow({ where: { template: "ENTERPRISE_CONTRACT_ENDING", id: { not: stale.id } } });
+    expect("content" in (await renderText(fresh.id))).toBe(true);
+
+    // Terminado pela plataforma: o pendente é saltado e não há mais avisos.
+    await endEnterprise(db, admin, { organizationId: ctx.organizationId, reason: "Cliente rescindiu o contrato" });
+    expect(await renderText(fresh.id)).toEqual({ skip: "O contrato foi renovado, alterado ou terminou." });
+    expect(await queueEnterpriseContractNotices(db, new Date(Date.now() + 24 * DAY))).toBe(0);
+
+    // Organização suspensa: não recebe avisos de renovação.
+    const other = await createOrgWithUser();
+    await assignEnterprise(db, admin, terms(other.organizationId));
+    await setContractEnd(other.organizationId, new Date(Date.now() + 3 * DAY));
+    await db.organization.update({ where: { id: other.organizationId }, data: { status: "SUSPENDED" } });
+    expect(await queueEnterpriseContractNotices(db)).toBe(0);
+  });
+
+  it("a plataforma vê os contratos a terminar e os expirados, os mais urgentes primeiro", async () => {
+    const admin = await superAdmin();
+    const make = async (offsetDays: number) => {
+      const ctx = await createOrgWithUser();
+      await assignEnterprise(db, admin, terms(ctx.organizationId));
+      await setContractEnd(ctx.organizationId, new Date(Date.now() + offsetDays * DAY));
+      return ctx.organizationId;
+    };
+    const soon = await make(20);
+    const expired = await make(-2);
+    await make(200); // longe do fim
+    await make(-9); // tolerância acabada (o worker termina-o)
+    await createOrgWithUser(); // sem contrato
+
+    const list = await listEnterpriseContractsEnding(db);
+    expect(list.map((c) => c.organizationId)).toEqual([expired, soon]);
+    expect(list[0]).toMatchObject({ expired: true, contractReference: "CT-2027/014", suspended: false, timezone: TZ });
+    expect(list[1]).toMatchObject({ expired: false });
+    expect(list[0].graceEndsAt.getTime() - list[0].periodEnd.getTime()).toBe(7 * DAY);
   });
 });

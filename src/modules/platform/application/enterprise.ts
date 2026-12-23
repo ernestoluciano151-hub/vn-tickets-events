@@ -7,13 +7,14 @@ import {
   loadUsage,
   lockOrganization,
 } from "@/modules/subscriptions/application/subscriptions";
-import { type PlanLimits, planName } from "@/modules/subscriptions/domain/plans";
+import { ENTERPRISE_NOTICE_WINDOWS } from "@/modules/notifications/application/emails";
+import { PAST_DUE_GRACE_MS, type PlanLimits, planName } from "@/modules/subscriptions/domain/plans";
 import { parseOrThrow } from "@/shared/application/validation";
 import { AppError } from "@/shared/domain/errors";
 import { type CurrencyCode, MoneyError, money, parseMajorToMinor, toDecimalString } from "@/shared/domain/money";
 import { utcToZonedLocal, zonedLocalToUtc } from "@/shared/domain/time";
 import { enqueueOutbox, recordAudit } from "@/shared/infrastructure/audit";
-import type { Tx } from "@/shared/infrastructure/db";
+import type { DbClient, Tx } from "@/shared/infrastructure/db";
 import { type PlatformActor, assertPlatformAccess } from "./admin";
 
 /**
@@ -300,4 +301,34 @@ export function contractFormValues(
     maxActiveEvents: sub.maxActiveEvents === null ? "" : String(sub.maxActiveEvents),
     maxGateTeam: sub.maxGateTeam === null ? "" : String(sub.maxGateTeam),
   };
+}
+
+/**
+ * Contratos que terminam nos próximos 30 dias ou já na tolerância (ADR-0021): a lista que a
+ * plataforma vê para pedir a renovação a tempo. Os mais urgentes primeiro.
+ */
+export async function listEnterpriseContractsEnding(db: DbClient, now = new Date()) {
+  const rows = await db.subscription.findMany({
+    where: {
+      plan: "ENTERPRISE",
+      status: { in: ["ACTIVE", "PAST_DUE"] },
+      currentPeriodEnd: {
+        gt: new Date(now.getTime() - PAST_DUE_GRACE_MS),
+        lte: new Date(now.getTime() + ENTERPRISE_NOTICE_WINDOWS[0].withinMs),
+      },
+    },
+    select: { currentPeriodEnd: true, contractReference: true, organization: { select: { id: true, name: true, status: true, country: true } } },
+    orderBy: { currentPeriodEnd: "asc" },
+    take: 50,
+  });
+  return rows.map((r) => ({
+    organizationId: r.organization.id,
+    name: r.organization.name,
+    suspended: r.organization.status === "SUSPENDED",
+    timezone: organizationTimezone(r.organization.country),
+    contractReference: r.contractReference,
+    periodEnd: r.currentPeriodEnd,
+    expired: r.currentPeriodEnd.getTime() <= now.getTime(),
+    graceEndsAt: new Date(r.currentPeriodEnd.getTime() + PAST_DUE_GRACE_MS),
+  }));
 }

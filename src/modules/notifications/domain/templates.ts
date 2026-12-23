@@ -197,6 +197,34 @@ export function subscriptionEndedEmail(d: {
   ]);
 }
 
+export function enterpriseContractEndingEmail(d: {
+  name: string;
+  organization: string;
+  reference: string;
+  expired: boolean;
+  validUntil: string;
+  graceUntil: string;
+  url: string;
+}): EmailContent {
+  const after = "Depois, a bilheteira pública fecha e deixa de ser possível publicar eventos. O check-in dos bilhetes vendidos, os reembolsos e os levantamentos continuam.";
+  const blocks: Block[] = d.expired
+    ? [
+        { p: `Olá ${d.name},` },
+        { p: `O contrato Enterprise de ${d.organization} terminou a ${d.validUntil} e ainda não foi renovado.` },
+        { p: `A bilheteira continua aberta até ${d.graceUntil}, inclusive. Fale com a equipa VN TICKETS para renovar o contrato. ${after}` },
+      ]
+    : [
+        { p: `Olá ${d.name},` },
+        { p: `O contrato Enterprise de ${d.organization} é válido até ${d.validUntil}, inclusive, e não se renova sozinho.` },
+        { p: `Para continuar sem interrupção, fale com a equipa VN TICKETS para o renovar. Sem renovação, a bilheteira fica aberta até ${d.graceUntil}. ${after}` },
+      ];
+  return compose(
+    d.expired ? "O contrato Enterprise expirou" : `O contrato Enterprise é válido até ${d.validUntil}`,
+    `${d.organization}: fale com a equipa VN TICKETS para renovar o contrato.`,
+    [...blocks, ...(d.reference ? [{ rows: [["Contrato", d.reference]] as Array<[string, string]> }] : []), { button: { label: "Ver contrato", url: d.url } }],
+  );
+}
+
 export function payoutPaidEmail(d: { name: string; organization: string; amount: string; account: string; simulated: boolean; url: string }): EmailContent {
   return compose(`Levantamento pago: ${d.amount}`, `${d.organization}: levantamento transferido.`, [
     { p: `Olá ${d.name},` },

@@ -2,8 +2,10 @@ import { Banknote, Building2, CalendarCheck, KeyRound, ShieldHalf, ShoppingBag, 
 import Link from "next/link";
 import { countPayoutsAwaitingPlatform } from "@/modules/payments/application/payouts";
 import { platformOverview } from "@/modules/platform/application/admin";
+import { listEnterpriseContractsEnding } from "@/modules/platform/application/enterprise";
+import { formatInZone } from "@/shared/domain/time";
 import { db } from "@/shared/infrastructure/db";
-import { Card, CardHeader, KpiCard, PageHeader } from "@/shared/ui/primitives";
+import { Card, CardHeader, KpiCard, PageHeader, StatusPill } from "@/shared/ui/primitives";
 import { requirePlatform } from "../platform-session";
 
 export const metadata = { title: "Plataforma" };
@@ -12,7 +14,8 @@ const n = new Intl.NumberFormat("pt-PT");
 
 export default async function PlatformOverviewPage() {
   await requirePlatform("/admin");
-  const [o, payoutsWaiting] = await Promise.all([platformOverview(db), countPayoutsAwaitingPlatform(db)]);
+  const now = new Date();
+  const [o, payoutsWaiting, ending] = await Promise.all([platformOverview(db), countPayoutsAwaitingPlatform(db), listEnterpriseContractsEnding(db, now)]);
   const totalOrgs = o.organizations.trial + o.organizations.active + o.organizations.suspended;
   const mfaPct = o.users ? Math.round((o.usersWithMfa / o.users) * 100) : 0;
   return (
@@ -47,6 +50,41 @@ export default async function PlatformOverviewPage() {
           hint={`${n.format(o.usersWithMfa)} de ${n.format(o.users)} · ${n.format(o.superAdmins)} super-admin`}
         />
       </div>
+      {ending.length > 0 && (
+        <Card>
+          <CardHeader eyebrow="Enterprise" title="Contratos a terminar" />
+          <p className="-mt-2 mb-3 text-sm text-muted">
+            Acabam nos próximos 30 dias ou já estão na tolerância de 7 dias. Não há renovação automática: renove-os na página da organização.
+          </p>
+          <ul className="divide-y divide-divider text-sm">
+            {ending.map((c) => {
+              // O fim é guardado como 00:00 do dia seguinte: mostra-se o último dia.
+              const lastDay = (d: Date) => formatInZone(new Date(d.getTime() - 60_000), c.timezone, { dateStyle: "medium", timeStyle: undefined });
+              const daysLeft = Math.max(1, Math.ceil((c.periodEnd.getTime() - now.getTime()) / 86400_000));
+              return (
+                <li key={c.organizationId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <span className="min-w-0">
+                    <Link href={`/admin/organizacoes/${c.organizationId}`} className="font-semibold text-brand hover:underline">
+                      {c.name}
+                    </Link>
+                    <span className="block break-all text-muted">
+                      Contrato {c.contractReference}
+                      {c.suspended ? " · organização suspensa" : ""}
+                    </span>
+                  </span>
+                  {c.expired ? (
+                    <StatusPill tone="warning">Expirado · vendas até {lastDay(c.graceEndsAt)}</StatusPill>
+                  ) : (
+                    <StatusPill tone="brand">
+                      Válido até {lastDay(c.periodEnd)} · {daysLeft === 1 ? "último dia" : `${daysLeft} dias`}
+                    </StatusPill>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
       <Card>
         <CardHeader eyebrow="Controlo" title="Ações disponíveis" />
         <ul className="grid gap-3 text-sm sm:grid-cols-2">

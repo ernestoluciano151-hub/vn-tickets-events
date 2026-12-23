@@ -95,7 +95,7 @@ O Enterprise é negociado e assinado fora da aplicação. O prompt mestre proíb
 + O fim do contrato segue as mesmas regras do resto das subscrições: tolerância, email e nada afeta os bilhetes já vendidos.
 − O valor acordado é só informativo: a cobrança e a fatura do contrato continuam fora da aplicação até haver VN INVOICE e provider.
 − Substituir uma subscrição paga não devolve nada automaticamente; o acerto fica no contrato.
-− Não há aviso antes de o contrato expirar, nem email quando é atribuído ou alterado. A plataforma vê "Enterprise até <data>" na lista de organizações.
+− Não há email quando o contrato é atribuído ou alterado. Os avisos antes de o contrato expirar vieram no ADR-0021.
 − A retenção da carteira e o mínimo de levantamento continuam iguais para todos os planos.
 
 ## Alternativas rejeitadas

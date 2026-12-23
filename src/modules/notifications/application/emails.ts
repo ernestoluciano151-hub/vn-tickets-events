@@ -248,6 +248,59 @@ export async function queueTrialEndingNotices(db: PrismaClient, now = new Date()
   return queued;
 }
 
+/**
+ * Avisos do contrato Enterprise (ADR-0021): 30, 7 e 1 dia antes do fim e, depois, uma vez na
+ * tolerância. Sem renovação automática, é o aviso que lembra a organização de pedir a renovação.
+ */
+export const ENTERPRISE_NOTICE_WINDOWS = [
+  { key: "30d", withinMs: 30 * 86400_000 },
+  { key: "7d", withinMs: 7 * 86400_000 },
+  { key: "1d", withinMs: 86400_000 },
+] as const;
+export const ENTERPRISE_EXPIRED_WINDOW = "expired";
+
+/** A janela de aviso em que o contrato está (a mais curta), ou `expired` já na tolerância. */
+export function enterpriseNoticeWindow(periodEnd: Date, now: Date): string | null {
+  const left = periodEnd.getTime() - now.getTime();
+  if (left <= 0) return left > -PAST_DUE_GRACE_MS ? ENTERPRISE_EXPIRED_WINDOW : null;
+  return [...ENTERPRISE_NOTICE_WINDOWS].reverse().find((w) => left <= w.withinMs)?.key ?? null;
+}
+
+/**
+ * Põe na fila os avisos dos contratos Enterprise a terminar ou já na tolerância. Corre no worker.
+ * A chave inclui a validade: renovar o contrato (outra data) volta a armar os avisos.
+ */
+export async function queueEnterpriseContractNotices(db: PrismaClient, now = new Date()): Promise<number> {
+  const subs = await db.subscription.findMany({
+    where: {
+      plan: "ENTERPRISE",
+      status: { in: ["ACTIVE", "PAST_DUE"] },
+      organization: { status: { not: "SUSPENDED" } },
+      currentPeriodEnd: {
+        gt: new Date(now.getTime() - PAST_DUE_GRACE_MS),
+        lte: new Date(now.getTime() + ENTERPRISE_NOTICE_WINDOWS[0].withinMs),
+      },
+    },
+    select: { id: true, organizationId: true, currentPeriodEnd: true },
+    take: 500,
+  });
+  let queued = 0;
+  for (const sub of subs) {
+    const window = enterpriseNoticeWindow(sub.currentPeriodEnd, now);
+    if (!window) continue;
+    const periodEnd = sub.currentPeriodEnd.toISOString();
+    queued += await queueOrganizationNotice(db, {
+      organizationId: sub.organizationId,
+      template: "ENTERPRISE_CONTRACT_ENDING",
+      subject: window === ENTERPRISE_EXPIRED_WINDOW ? "O contrato Enterprise expirou" : "O contrato Enterprise está a terminar",
+      key: `enterprise-ending:${sub.id}:${periodEnd}:${window}`,
+      params: { subscriptionId: sub.id, periodEnd, window },
+      roles: MONEY_PEOPLE,
+    });
+  }
+  return queued;
+}
+
 /* ------------------------------------------------------------------- Conteúdo */
 
 const zoneOf = (country: string) => (country === "AO" ? "Africa/Luanda" : "Europe/Lisbon");
@@ -388,6 +441,27 @@ export async function renderEmail(db: DbClient, msg: Pick<EmailMessage, "templat
           name: await userName(str(p, "userId")),
           organization: sub.organization.name,
           reason,
+          url: url("/app/plano"),
+        }),
+      };
+    }
+    case "ENTERPRISE_CONTRACT_ENDING": {
+      const sub = await db.subscription.findUniqueOrThrow({ where: { id: str(p, "subscriptionId") }, include: { organization: true } });
+      // Renovado (outra validade), terminado ou trocado por outro plano antes de o email sair.
+      if (sub.plan !== "ENTERPRISE" || sub.status === "ENDED" || sub.currentPeriodEnd.toISOString() !== str(p, "periodEnd")) {
+        return { skip: "O contrato foi renovado, alterado ou terminou." };
+      }
+      const tz = zoneOf(sub.organization.country);
+      // O fim é guardado como 00:00 do dia seguinte: mostra-se o último dia de cada prazo.
+      const lastDay = (d: Date) => day(new Date(d.getTime() - 60_000), tz);
+      return {
+        content: T.enterpriseContractEndingEmail({
+          name: await userName(str(p, "userId")),
+          organization: sub.organization.name,
+          reference: sub.contractReference ?? "",
+          expired: str(p, "window") === "expired",
+          validUntil: lastDay(sub.currentPeriodEnd),
+          graceUntil: lastDay(new Date(sub.currentPeriodEnd.getTime() + PAST_DUE_GRACE_MS)),
           url: url("/app/plano"),
         }),
       };
