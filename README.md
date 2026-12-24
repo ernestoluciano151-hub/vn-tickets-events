@@ -59,8 +59,8 @@ src/app/            rotas (public, auth, backoffice, api)
 src/modules/        identity · events · ticketing · payments · checkin
 src/shared/         domínio partilhado, infraestrutura, UI
 prisma/             schema, migrações, seed (só dev)
-scripts/            setup-env, worker da outbox, backup/restauro
-deploy/             init do PostgreSQL, modelo Nginx, monitorização (Prometheus/Alertmanager)
+scripts/            setup-env, worker da outbox, deploy com regresso, backup cifrado/restauro
+deploy/             init do PostgreSQL, modelo Nginx, monitorização (Prometheus/Alertmanager), teste de carga (k6)
 docs/               auditoria, plano, arquitetura, ADRs, integrações, implantação
 references/         protótipos visuais Stitch (não versionados em zip)
 ```

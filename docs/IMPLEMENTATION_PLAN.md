@@ -67,7 +67,8 @@ Atualizado: 2026-12-15.
 
 | Item | Estado | Notas |
 |---|---|---|
+| Ensaio do deploy (local) | done | ADR-0022 — do zero, com HTTPS, atualização, regresso e versão partida; `scripts/deploy.sh`, imagens por versão, `.env` de produção sem Node no servidor |
 | Provisionamento VPS, DNS, TLS | blocked | Requer autorização explícita e acesso |
 | Monitorização / alertas / logs centralizados | done | ADR-0015 — readiness com PostgreSQL (503), Redis, heartbeat do worker e atraso da outbox (degradado, 200), detalhe só com `MONITORING_TOKEN`; métricas Prometheus em `/api/internal/metrics` (token; Nginx bloqueia `/api/internal/`), código próprio sem dependências: HTTP por rota/estado, latência do check-in, outbox, webhooks, reembolsos, reservas, autenticação, rate limiting, worker, processo; logs JSON com `requestId` do Nginx → app → outbox → worker; alertas com limiares documentados em `deploy/monitoring/` (Prometheus, Alertmanager sem canais externos, node-exporter, métrica de backup). Configuração não aplicada num servidor; escolha de agregador de logs e canal de alertas fica para o titular |
-| Teste de carga realista (k6) na VPS alvo | todo | Medições locais não são representativas |
-| Backups off-site cifrados + drill periódico | todo | Scripts locais prontos |
+| Teste de carga realista (k6) na VPS alvo | todo | Script pronto e ensaiado (`deploy/load/`, ADR-0022); medições locais não são representativas |
+| Backups off-site cifrados + drill periódico | todo | Cifra com `age` e restauro ensaiados (ADR-0022); falta o destino off-site e a rotina no servidor |

@@ -35,8 +35,8 @@ const arrival = (rate, exec) => ({
   exec,
   startRate: 1,
   timeUnit: "1s",
-  preAllocatedVUs: Math.max(5, rate * 3),
-  maxVUs: Math.max(20, rate * 15),
+  preAllocatedVUs: Math.max(10, rate * 8),
+  maxVUs: Math.max(30, rate * 20),
   stages: [
     { duration: "10s", target: rate },
     { duration: DURATION, target: rate },
@@ -45,8 +45,6 @@ const arrival = (rate, exec) => ({
 
 export const options = {
   scenarios: { visitas: arrival(VIEWS, "view"), compras: arrival(PEAK, "purchase") },
-  // Os cookies são `Secure` e aqui fala-se HTTP com a app: são enviados à mão.
-  noCookiesReset: false,
   thresholds: {
     "http_req_duration{name:evento}": ["p(95)<800"],
     vn_checkin_duration: ["p(95)<300"],
@@ -68,6 +66,10 @@ const attr = (tag, name) => {
 /** Um IP privado por iteração, só para os contadores de limite por IP. */
 const fakeIp = () => `10.${(__VU >> 8) % 256}.${__VU % 256}.${(__ITER % 254) + 1}`;
 
+/**
+ * Os cookies vão à mão (cada pedido usa um `CookieJar` vazio): são `Secure` e aqui fala-se HTTP com a
+ * app, e as sessões dos operadores não se podem misturar.
+ */
 const headersFor = (ip, cookies) => ({
   "X-Forwarded-For": ip,
   Cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join("; "),
@@ -79,7 +81,7 @@ function remember(cookies, res) {
 
 /** Submete um formulário como um browser sem JavaScript: relê os campos escondidos e envia multipart. */
 function submit(path, marker, fields, ip, cookies, name) {
-  const page = http.get(BASE + path, { headers: headersFor(ip, cookies), redirects: 0, jar: null, tags: { name: `${name}:form` } });
+  const page = http.get(BASE + path, { headers: headersFor(ip, cookies), redirects: 0, jar: new http.CookieJar(), tags: { name: `${name}:form` } });
   const form = (String(page.body).match(/<form[\s\S]*?<\/form>/g) || []).find((f) => f.includes(marker));
   if (!form) return null;
   const data = {};
@@ -95,7 +97,7 @@ function submit(path, marker, fields, ip, cookies, name) {
   const res = http.post(BASE + path, body, {
     headers: Object.assign(headersFor(ip, cookies), { "Content-Type": `multipart/form-data; boundary=${boundary}`, Origin: BASE }),
     redirects: 0,
-    jar: null,
+    jar: new http.CookieJar(),
     tags: { name },
   });
   remember(cookies, res);
@@ -126,7 +128,7 @@ export function view() {
 function read(cookies, input) {
   return http.post(`${BASE}/api/checkin/validate`, JSON.stringify({ eventId: EVENT_ID, input, scanId: uuidv4() }), {
     headers: Object.assign(headersFor("10.250.0.1", cookies), { "Content-Type": "application/json", Origin: BASE }),
-    jar: null,
+    jar: new http.CookieJar(),
     tags: { name: "checkin" },
   });
 }
@@ -148,7 +150,7 @@ export function purchase(operators) {
   }
   let code;
   if (res && res.status === 303) {
-    const order = http.get(BASE + pathOf(res.headers.Location), { headers: headersFor(ip, cookies), jar: null, tags: { name: "pedido" } });
+    const order = http.get(BASE + pathOf(res.headers.Location), { headers: headersFor(ip, cookies), jar: new http.CookieJar(), tags: { name: "pedido" } });
     const m = /QR Code do bilhete ([A-Z0-9-]+)/.exec(String(order.body));
     code = m && m[1];
   }
@@ -160,8 +162,8 @@ export function purchase(operators) {
   const operator = operators[__ITER % operators.length];
   const first = read(operator, code);
   checkinTime.add(first.timings.duration);
-  checkedIn.add(first.status === 200 && first.json("result") === "VALID");
+  checkedIn.add(first.status === 200 && first.json("result") === "ACCEPTED");
   // O mesmo bilhete nunca pode entrar duas vezes, mesmo sob carga.
   const second = read(operator, code);
-  if (second.status === 200 && second.json("result") === "VALID") doubleEntries.add(1);
+  if (second.status === 200 && second.json("result") === "ACCEPTED") doubleEntries.add(1);
 }
