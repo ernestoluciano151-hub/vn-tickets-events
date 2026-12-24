@@ -8,6 +8,10 @@
  * de `.env.example` que ainda lá não estão (ex.: uma chave nova). Os valores existentes
  * nunca são alterados. Só gera valores para segredos independentes; as variáveis que
  * dependem de outras (URLs com password) têm de ser revistas à mão.
+ *
+ * `--production --url https://<domínio>` cria o `.env` de um servidor: NODE_ENV=production, um proxy
+ * de confiança (Nginx) e sem base de testes nem dados de demonstração. Corre só com Node ≥ 22.18, sem
+ * instalar dependências (num servidor sem Node: ver docs/DEPLOYMENT.md).
  */
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,6 +20,23 @@ import { resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 const target = resolve(root, ".env");
 const addMissing = process.argv.includes("--add-missing");
+const production = process.argv.includes("--production");
+
+/** Origem pública do servidor. Só HTTPS: os cookies de sessão são `Secure` em produção. */
+function productionUrl(): string {
+  const raw = process.argv[process.argv.indexOf("--url") + 1];
+  let url: URL | undefined;
+  try {
+    if (process.argv.includes("--url")) url = new URL(raw);
+  } catch {
+    // tratado abaixo
+  }
+  if (!url || url.protocol !== "https:" || url.pathname !== "/" || url.search || url.hash || url.username) {
+    console.error("Com --production indique a origem pública: --url https://<domínio>");
+    process.exit(1);
+  }
+  return url.origin;
+}
 
 const secret = (bytes = 24) => randomBytes(bytes).toString("base64url");
 const exampleLines = readFileSync(resolve(root, ".env.example"), "utf8").split("\n");
@@ -86,10 +107,18 @@ const replacements: Record<string, string> = {
   TICKET_SIGNING_PUBLIC_KEY: Buffer.from(pubPem).toString("base64"),
 };
 
-const out = exampleLines.map((line) => {
+const productionValues: Record<string, string> = production
+  ? { NODE_ENV: "production", APP_URL: productionUrl(), TRUST_PROXY_HOPS: "1", POSTGRES_CREATE_TEST_DB: "false" }
+  : {};
+/** Só servem em desenvolvimento: num servidor não chegam a ser escritas. */
+const DEVELOPMENT_ONLY = new Set(["DATABASE_URL_TEST", "SEED_DEMO_PASSWORD"]);
+
+const out = exampleLines.flatMap((line) => {
   const match = KEY_LINE.exec(line);
   if (!match) return line;
   const [, key, value] = match;
+  if (production && DEVELOPMENT_ONLY.has(key)) return [];
+  if (key in productionValues) return `${key}=${productionValues[key]}`;
   if (key in replacements) return `${key}=${replacements[key]}`;
   if (key === "DATABASE_URL" || key === "DATABASE_URL_TEST") {
     return `${key}=${value.replace("__CHANGE_ME__", encodeURIComponent(dbPassword))}`;

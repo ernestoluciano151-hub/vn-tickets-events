@@ -3,13 +3,24 @@
 # Não imprime credenciais: usa as variáveis do próprio contentor postgres.
 # Uso:  bash scripts/backup.sh            (retém os últimos 14 ficheiros por omissão)
 #       BACKUP_RETENTION=30 bash scripts/backup.sh
+#       BACKUP_AGE_RECIPIENT=age1… bash scripts/backup.sh
+#         → cifra o ficheiro com `age` (.dump.age). Só a chave PÚBLICA está no servidor: quem entrar
+#           nele não consegue ler os backups. A chave privada guarda-se fora (ver docs/DEPLOYMENT.md).
 #       BACKUP_METRICS_DIR=/var/lib/vn-tickets/metrics bash scripts/backup.sh
 #         → escreve vn_backup.prom para o textfile collector do node-exporter (alerta de atraso, ADR-0015)
 # Recomendado: cron diário + cópia off-site cifrada (ver docs/DEPLOYMENT.md). Testar restauros.
 set -euo pipefail
+umask 077
 
 cd "$(dirname "$0")/.."
 RETENTION="${BACKUP_RETENTION:-14}"
+[[ "$RETENTION" =~ ^[1-9][0-9]*$ ]] || { echo "BACKUP_RETENTION tem de ser um número inteiro ≥ 1." >&2; exit 1; }
+RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
+if [[ -n "$RECIPIENT" ]]; then
+  # Falhar antes de criar um ficheiro em claro.
+  command -v age > /dev/null || { echo "BACKUP_AGE_RECIPIENT definido, mas o 'age' não está instalado." >&2; exit 1; }
+  [[ "$RECIPIENT" =~ ^age1[a-z0-9]+$ ]] || { echo "BACKUP_AGE_RECIPIENT tem de ser uma chave pública age (age1…)." >&2; exit 1; }
+fi
 DIR="backups"
 mkdir -p "$DIR"
 chmod 700 "$DIR"
@@ -17,12 +28,21 @@ chmod 700 "$DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="$DIR/vntickets-$STAMP.dump"
 TMP="$OUT.partial"
+trap 'rm -f -- "$TMP" "$TMP.age"' EXIT
 
 docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --compress=6 --no-owner' > "$TMP"
 
 # Validação mínima: o ficheiro tem de ser legível pelo pg_restore.
 docker compose exec -T postgres pg_restore --list < "$TMP" > /dev/null
-mv "$TMP" "$OUT"
+
+if [[ -n "$RECIPIENT" ]]; then
+  # O ficheiro em claro só existe até aqui (pasta 700, ficheiro 600); o trap apaga-o sempre.
+  age --encrypt --recipient "$RECIPIENT" --output "$TMP.age" "$TMP"
+  OUT="$OUT.age"
+  mv "$TMP.age" "$OUT"
+else
+  mv "$TMP" "$OUT"
+fi
 chmod 600 "$OUT"
 echo "Backup criado: $OUT ($(du -h "$OUT" | cut -f1))"
 
@@ -43,8 +63,9 @@ if [ -n "${BACKUP_METRICS_DIR:-}" ]; then
   mv "$PROM_TMP" "$BACKUP_METRICS_DIR/vn_backup.prom"
 fi
 
-# Retenção local (apenas ficheiros deste script).
-ls -1t "$DIR"/vntickets-*.dump 2>/dev/null | tail -n +"$((RETENTION + 1))" | while read -r old; do
+# Retenção local (apenas ficheiros deste script, cifrados ou não). O nome ordena por data.
+find "$DIR" -maxdepth 1 -type f \( -name 'vntickets-*.dump' -o -name 'vntickets-*.dump.age' \) \
+  | sort -r | tail -n +"$((RETENTION + 1))" | while read -r old; do
   rm -f -- "$old"
   echo "Removido backup antigo: $old"
 done

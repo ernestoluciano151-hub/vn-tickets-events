@@ -1,7 +1,7 @@
 # VN TICKETS & EVENTS — serviços de infraestrutura
 #
 # Desenvolvimento:   docker compose up -d postgres redis
-# Produção (VPS):    docker compose --profile app up -d --build
+# Produção (VPS):    bash scripts/deploy.sh update   (ver docs/DEPLOYMENT.md)
 #
 # PostgreSQL e Redis NUNCA são publicados em interfaces públicas: o bind é feito
 # apenas em 127.0.0.1 (acesso administrativo/local). Em produção, a aplicação
@@ -79,7 +79,8 @@ services:
       context: .
       dockerfile: Dockerfile
       target: runner
-    image: vn-tickets-app:local
+    # Uma etiqueta por versão (commit), para se poder voltar à anterior — ver scripts/deploy.sh.
+    image: vn-tickets-app:${VN_VERSION:-local}
     restart: unless-stopped
     env_file: .env
     environment:
@@ -108,7 +109,7 @@ services:
   # Worker da outbox (publicação de eventos para o dashboard em tempo real).
   worker:
     profiles: ["app"]
-    image: vn-tickets-app:local
+    image: vn-tickets-app:${VN_VERSION:-local}
     restart: unless-stopped
     env_file: .env
     command: ["node", "scripts/dist/outbox-worker.cjs"]
@@ -137,6 +138,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: migrate
+    image: vn-tickets-migrate:${VN_VERSION:-local}
     env_file: .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
