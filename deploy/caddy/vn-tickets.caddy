@@ -1,0 +1,19 @@
+# VN TICKETS & EVENTS — bloco para o Caddy que já serve outros sites no servidor (ADR-0024).
+#
+# MODELO: colar no fim do Caddyfile desse servidor. O domínio e a porta são os do .env (APP_URL, PROXY_HOST_PORT).
+# Depende de duas coisas nas opções globais desse Caddyfile (ver docs/DEPLOYMENT.md, secção 3):
+#   1. `servers { trusted_proxies static <Cloudflare>; trusted_proxies_strict; client_ip_headers CF-Connecting-IP }`,
+#      para {client_ip} ser o visitante e não a Cloudflare;
+#   2. o filtro do `log default` a omitir também `/recuperar/<token>`, porque os erros vão para esse registo.
+tickets.vninvoice.co.ao {
+	request_body {
+		max_size 2MB
+	}
+	header -Server
+	# Sem `log`: o registo de acessos é o do Nginx, já sem tokens. HSTS, CSP e compressão também vêm de trás.
+	reverse_proxy 127.0.0.1:3180 {
+		# Só o IP verificado do visitante, nunca o que o browser escreva em X-Forwarded-For.
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Forwarded-Proto https
+	}
+}
