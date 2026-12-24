@@ -55,6 +55,13 @@ jobs:
       - name: Scripts de servidor (shellcheck)
         run: shellcheck scripts/*.sh deploy/postgres/init/*.sh
 
+      # As imagens são as do servidor: o Nginx do docker-compose.yml e o Caddy do VN INVOICE (ADR-0024).
+      - name: Nginx e Caddy (sintaxe)
+        run: |
+          docker compose --profile proxy run --rm --no-deps -T proxy -t
+          docker run --rm -v "$PWD/deploy/caddy:/c:ro" caddy:2.10-alpine \
+            caddy validate --adapter caddyfile --config /c/vn-tickets.caddy
+
       - name: Tipos
         run: npm run typecheck
 
