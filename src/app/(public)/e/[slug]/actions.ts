@@ -5,20 +5,21 @@ import { redirect } from "next/navigation";
 import { getCheckoutGateway } from "@/modules/payments/infrastructure/registry";
 import { startCheckout } from "@/modules/ticketing/application/checkout";
 import { previewCoupon } from "@/modules/ticketing/application/coupons";
+import { checkoutRules, couponPreviewRules, withCouponGuessLimit } from "@/modules/ticketing/application/purchase-limits";
+import { currentBuyerOrigin } from "@/modules/ticketing/infrastructure/buyer-origin";
 import { formValues, toActionError } from "@/shared/application/action-helpers";
 import type { ActionState } from "@/shared/application/action-state";
 import { getEnv } from "@/shared/infrastructure/env";
 import { db } from "@/shared/infrastructure/db";
 import { enforceRateLimit } from "@/shared/infrastructure/rate-limit";
-import { currentRequestMeta } from "@/shared/infrastructure/request";
 
 export async function checkoutAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const values = formValues(form);
   let redirectTo: string;
   try {
-    const { ip } = await currentRequestMeta();
-    await enforceRateLimit({ key: `checkout:ip:${ip}`, limit: 15, windowSeconds: 60 });
     const env = getEnv();
+    const origin = await currentBuyerOrigin();
+    await enforceRateLimit(...checkoutRules(origin));
 
     const items: { batchId: string; quantity: number }[] = [];
     for (const [key, value] of form.entries()) {
@@ -27,23 +28,29 @@ export async function checkoutAction(_prev: ActionState, form: FormData): Promis
       }
     }
 
-    const result = await startCheckout(
-      db,
-      {
-        eventSlug: form.get("eventSlug"),
-        idempotencyKey: form.get("idempotencyKey"),
-        buyerName: form.get("buyerName"),
-        buyerEmail: form.get("buyerEmail"),
-        buyerTaxId: form.get("buyerTaxId") ?? undefined,
-        couponCode: form.get("couponCode") ?? undefined,
-        items,
-      },
-      {
-        gateway: getCheckoutGateway(),
-        reservationMinutes: env.CHECKOUT_RESERVATION_MINUTES,
-        orderAccessSecret: env.ORDER_ACCESS_SECRET,
-      },
-    );
+    const checkout = () =>
+      startCheckout(
+        db,
+        {
+          eventSlug: form.get("eventSlug"),
+          idempotencyKey: form.get("idempotencyKey"),
+          buyerName: form.get("buyerName"),
+          buyerEmail: form.get("buyerEmail"),
+          buyerTaxId: form.get("buyerTaxId") ?? undefined,
+          couponCode: form.get("couponCode") ?? undefined,
+          items,
+        },
+        {
+          gateway: getCheckoutGateway(),
+          reservationMinutes: env.CHECKOUT_RESERVATION_MINUTES,
+          orderAccessSecret: env.ORDER_ACCESS_SECRET,
+          origin,
+        },
+      );
+    // O checkout também diz se um código existe: conta para o mesmo limite da pré-visualização.
+    const result = form.get("couponCode")
+      ? await withCouponGuessLimit(origin, String(form.get("eventSlug") ?? ""), checkout)
+      : await checkout();
 
     // Cookie HttpOnly por pedido (nome inclui o código). path "/" é necessário: o redirect de uma
     // server action renderiza o destino no mesmo POST (ex.: /pagamento-simulado/...), e o browser
@@ -70,15 +77,15 @@ export interface CouponPreview {
 }
 
 /**
- * Pré-visualização do cupão no resumo da compra. Limitada por IP para dificultar a adivinhação
- * de códigos; o desconto final é sempre recalculado no servidor durante o checkout.
+ * Pré-visualização do cupão no resumo da compra. Os códigos errados são limitados por sessão e por IP
+ * para dificultar a adivinhação (ADR-0023); o desconto final é sempre recalculado no servidor durante o checkout.
  */
 export async function previewCouponAction(eventSlug: string, code: string): Promise<CouponPreview> {
   try {
-    const { ip } = await currentRequestMeta();
-    await enforceRateLimit({ key: `coupon-preview:ip:${ip}`, limit: 20, windowSeconds: 10 * 60 });
     if (typeof eventSlug !== "string" || typeof code !== "string") return { ok: false, message: "Código de cupão inválido." };
-    const c = await previewCoupon(db, eventSlug, code);
+    const origin = await currentBuyerOrigin();
+    await enforceRateLimit(...couponPreviewRules(origin));
+    const c = await withCouponGuessLimit(origin, eventSlug, () => previewCoupon(db, eventSlug, code));
     return { ok: true, coupon: { code: c.code, type: c.type, value: c.value.toString(), batchIds: [...c.batchIds] } };
   } catch (error) {
     const state = toActionError(error);

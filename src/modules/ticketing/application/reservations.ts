@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { logger } from "@/shared/infrastructure/logger";
 import { getMetrics } from "@/shared/infrastructure/metrics";
+import { CLEARED_ORIGIN } from "./hold-quota";
 import { releaseOrderHolds } from "./holds";
 
 /**
@@ -30,7 +31,7 @@ export async function releaseExpiredReservations(
       const done = await db.$transaction(async (tx) => {
         const { count } = await tx.order.updateMany({
           where: { id, status: "PENDING_PAYMENT", reservationExpiresAt: { lt: now } },
-          data: { status: "EXPIRED" },
+          data: { status: "EXPIRED", ...CLEARED_ORIGIN },
         });
         if (count !== 1) return false;
         await releaseOrderHolds(tx, id);

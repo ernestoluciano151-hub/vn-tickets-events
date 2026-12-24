@@ -105,7 +105,7 @@ describe("emails — bilhetes do pedido", () => {
     expect(queued).toHaveLength(1);
     expect(queued[0]).toMatchObject({
       template: "ORDER_TICKETS",
-      toEmail: "comprador@exemplo.test",
+      toEmail: expect.stringMatching(/^comprador-.+@exemplo\.test$/),
       status: "PENDING",
       organizationId: ctx.organizationId,
       params: { orderId: order.orderId },
@@ -312,7 +312,7 @@ describe("emails — avisos", () => {
     });
     await rejectRefundRequest(db, ctx, refundId, { reason: "Fora da política de reembolsos" });
     const msg = await db.emailMessage.findFirstOrThrow({ where: { template: "REFUND_REJECTED" } });
-    expect(msg.toEmail).toBe("comprador@exemplo.test");
+    expect(msg.toEmail).toMatch(/^comprador-.+@exemplo\.test$/);
     const rendered = await renderEmail(db, msg, deps);
     if (!("content" in rendered)) throw new Error("esperava conteúdo");
     expect(rendered.content.text).toContain("Motivo: Fora da política de reembolsos");

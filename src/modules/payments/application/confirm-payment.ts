@@ -5,6 +5,7 @@ import { enqueueOutbox, recordAudit } from "@/shared/infrastructure/audit";
 import type { Tx } from "@/shared/infrastructure/db";
 import { logger } from "@/shared/infrastructure/logger";
 import { reclaimCouponUse } from "@/modules/ticketing/application/coupons";
+import { CLEARED_ORIGIN } from "@/modules/ticketing/application/hold-quota";
 import { issueTicketsForOrder, type QrSigner } from "@/modules/ticketing/application/issue-tickets";
 import type { VerifiedWebhookEvent } from "../domain/gateway";
 
@@ -69,7 +70,7 @@ export async function applyPaymentEvent(
         where: { id: payment.id },
         data: { failureReason: "Montante/moeda divergente do pedido" },
       });
-      await tx.order.update({ where: { id: payment.orderId }, data: { status: "PAYMENT_REVIEW" } });
+      await tx.order.update({ where: { id: payment.orderId }, data: { status: "PAYMENT_REVIEW", ...CLEARED_ORIGIN } });
       await recordAudit(tx, {
         organizationId: payment.organizationId,
         action: "payment.amount_mismatch",
@@ -89,7 +90,7 @@ export async function applyPaymentEvent(
     const items = await tx.orderItem.findMany({ where: { orderId: payment.orderId }, orderBy: { batchId: "asc" } });
     const transitioned = await tx.order.updateMany({
       where: { id: payment.orderId, status: "PENDING_PAYMENT" },
-      data: { status: "PAID", paidAt: new Date() },
+      data: { status: "PAID", paidAt: new Date(), ...CLEARED_ORIGIN },
     });
 
     if (transitioned.count === 1) {

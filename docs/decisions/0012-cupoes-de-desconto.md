@@ -38,7 +38,7 @@
 
 ### Segurança e abuso
 - **Mensagens de erro.** Cupão inexistente, desativado ou de outro evento dão a mesma mensagem ("Código de cupão inválido."), para não revelar que códigos existem. "Expirou" e "atingiu o limite" só aparecem para códigos válidos.
-- **Pré-visualização pública** limitada a 20 por IP a cada 10 min, além do limite do checkout (15/min por IP).
+- **Pré-visualização pública** limitada a 20 por IP a cada 10 min, além do limite do checkout (15/min por IP). *(Substituído pelo ADR-0023: contam os códigos errados, por sessão de compra e por IP, somando os dois caminhos.)*
 - **Permissões.**
   - Gerir cupões exige `batch.write` (quem define preços: Organizador).
   - Consultar também está aberto a `finance.read` (Responsável Financeiro).
