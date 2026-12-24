@@ -17,10 +17,11 @@ export function AcceptInvitationForm({
   defaultName: string;
   hasAccount: boolean;
 }) {
-  const [state, action, pending] = useActionState(acceptInvitationAction.bind(null, token), initialActionState);
+  const [state, action, pending] = useActionState(acceptInvitationAction, initialActionState);
   const err = state.fieldErrors ?? {};
   return (
     <form action={action} className="space-y-4" noValidate>
+      <input type="hidden" name="token" value={token} />
       {state.message && <Alert tone="danger">{state.message}</Alert>}
       <Field label="Email (login)" name="email">
         <Input id="email" name="email" type="email" value={email} readOnly autoComplete="username" className="bg-surface-low" />

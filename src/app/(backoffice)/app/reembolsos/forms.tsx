@@ -32,7 +32,7 @@ export function StaffRefundForm({
   wholePaymentMinor: string | null;
   idempotencyKey: string;
 }) {
-  const [state, action, pending] = useActionState(createRefundAction.bind(null, orderId), initialActionState);
+  const [state, action, pending] = useActionState(createRefundAction, initialActionState);
   const err = state.fieldErrors ?? {};
   const v = state.ok ? {} : (state.values ?? {});
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -75,6 +75,7 @@ export function StaffRefundForm({
       }}
     >
       {state.message && <Alert tone={state.ok ? "success" : "danger"}>{state.message}</Alert>}
+      <input type="hidden" name="orderId" value={orderId} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
 
       {wholePaymentMinor ? (

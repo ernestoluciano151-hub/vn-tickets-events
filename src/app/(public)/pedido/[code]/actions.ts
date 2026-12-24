@@ -15,8 +15,9 @@ import { currentRequestMeta } from "@/shared/infrastructure/request";
 const CODE = /^VN-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
 
 /** Pedido de reembolso do comprador. O acesso é o mesmo da página: cookie do pedido ou link privado. */
-export async function requestRefundAction(code: string, _prev: ActionState, form: FormData): Promise<ActionState> {
+export async function requestRefundAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const values = formValues(form, ["k"]);
+  const code = String(form.get("orderCode") ?? "");
   try {
     if (!CODE.test(code)) throw new AppError("NOT_FOUND", "Pedido não encontrado.");
     const { ip } = await currentRequestMeta();

@@ -24,11 +24,12 @@ export async function createEventAction(_prev: ActionState, form: FormData): Pro
   redirect(`/app/eventos/${id}`);
 }
 
-export async function createBatchAction(eventId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
+export async function createBatchAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const values = formValues(form);
   try {
     const ctx = await requireAuth("batch.write");
-    await createBatch(db, ctx, uuid.parse(eventId), values);
+    const eventId = uuid.parse(form.get("eventId"));
+    await createBatch(db, ctx, eventId, values);
     revalidatePath(`/app/eventos/${eventId}`);
     return { ok: true, message: "Lote criado em rascunho. Coloque-o à venda quando estiver pronto." };
   } catch (error) {
@@ -62,11 +63,12 @@ export async function publishEventAction(_prev: ActionState, form: FormData): Pr
   }
 }
 
-export async function createGateAction(eventId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
+export async function createGateAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const values = formValues(form);
   try {
     const ctx = await requireAuth("gate.manage");
-    await createGate(db, ctx, uuid.parse(eventId), form.get("name"));
+    const eventId = uuid.parse(form.get("eventId"));
+    await createGate(db, ctx, eventId, form.get("name"));
     revalidatePath(`/app/eventos/${eventId}`);
     return { ok: true, message: "Portaria criada." };
   } catch (error) {
