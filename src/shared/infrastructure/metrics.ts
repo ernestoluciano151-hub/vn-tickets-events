@@ -283,6 +283,15 @@ export function rateLimitRuleName(key: string): string {
   return /^[a-z0-9_:-]{1,40}$/.test(name) ? name : "other";
 }
 
+/** Recusa por limite que não passa por `enforceRateLimit` (ex.: reservas por pagar, contadas na BD). */
+export function countRateLimited(key: string): void {
+  try {
+    getMetrics().rateLimited.inc({ rule: rateLimitRuleName(key) });
+  } catch {
+    /* métricas são best-effort */
+  }
+}
+
 /** Atalhos de registo — falhas na métrica nunca afetam o pedido. */
 export function countAuthFailure(step: "password" | "mfa" | "platform_step_up"): void {
   try {

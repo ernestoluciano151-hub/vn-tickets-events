@@ -5,9 +5,9 @@
  * e com PAYMENTS_MODE=mock; o script recusa arrancar sem ALLOW_WRITES=sim. Instruções e leitura dos
  * resultados: docs/DEPLOYMENT.md, "Teste de carga".
  *
- * Fala diretamente com a app (sem Nginx) e apresenta um IP diferente por comprador, porque os limites
- * por IP — corretos em produção — travariam um gerador de carga com um só IP. O TLS e o Nginx ficam
- * portanto fora da medição.
+ * Por omissão fala diretamente com a app e apresenta um IP diferente por comprador. Com BASE_URL a apontar
+ * para o Nginx, este substitui esse IP pelo do gerador: todos os compradores ficam atrás do mesmo IP, até ao
+ * teto de 5 compras por segundo (ADR-0023).
  */
 import http from "k6/http";
 import { check, fail, sleep } from "k6";
@@ -82,6 +82,7 @@ function remember(cookies, res) {
 /** Submete um formulário como um browser sem JavaScript: relê os campos escondidos e envia multipart. */
 function submit(path, marker, fields, ip, cookies, name) {
   const page = http.get(BASE + path, { headers: headersFor(ip, cookies), redirects: 0, jar: new http.CookieJar(), tags: { name: `${name}:form` } });
+  remember(cookies, page); // inclui a sessão de compra emitida pela página do evento (ADR-0023)
   const form = (String(page.body).match(/<form[\s\S]*?<\/form>/g) || []).find((f) => f.includes(marker));
   if (!form) return null;
   const data = {};
@@ -140,7 +141,7 @@ export function purchase(operators) {
   let res = submit(
     `/e/${SLUG}`,
     'name="eventSlug"',
-    { [`qty:${BATCH_ID}`]: 1, idempotencyKey: uuidv4(), buyerName: "Teste de Carga", buyerEmail: "carga@demo.test" },
+    { [`qty:${BATCH_ID}`]: 1, idempotencyKey: uuidv4(), buyerName: "Teste de Carga", buyerEmail: `carga-${uuidv4()}@demo.test` },
     ip,
     cookies,
     "checkout",
