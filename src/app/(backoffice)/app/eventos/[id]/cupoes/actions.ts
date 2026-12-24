@@ -11,11 +11,11 @@ import { db } from "@/shared/infrastructure/db";
 const uuid = z.uuid();
 const pathFor = (eventId: string) => `/app/eventos/${eventId}/cupoes`;
 
-export async function createCouponAction(eventId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
+export async function createCouponAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const values = formValues(form);
   try {
     const ctx = await requireAuth("batch.write");
-    const id = uuid.parse(eventId);
+    const id = uuid.parse(form.get("eventId"));
     const coupon = await createCoupon(db, ctx, id, { ...values, batchIds: form.getAll("batchIds") });
     revalidatePath(pathFor(id));
     return { ok: true, message: `Cupão ${coupon.code} criado e ativo.` };
@@ -24,12 +24,13 @@ export async function createCouponAction(eventId: string, _prev: ActionState, fo
   }
 }
 
-export async function updateCouponAction(eventId: string, couponId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
+export async function updateCouponAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const values = formValues(form);
   try {
     const ctx = await requireAuth("batch.write");
-    await updateCoupon(db, ctx, uuid.parse(couponId), values);
-    revalidatePath(pathFor(uuid.parse(eventId)));
+    const eventId = uuid.parse(form.get("eventId"));
+    await updateCoupon(db, ctx, uuid.parse(form.get("couponId")), values);
+    revalidatePath(pathFor(eventId));
     return { ok: true, message: "Cupão atualizado." };
   } catch (error) {
     return toActionError(error, values);

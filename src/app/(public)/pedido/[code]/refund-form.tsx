@@ -22,7 +22,7 @@ export function BuyerRefundForm({
   tickets: { id: string; publicCode: string; batchName: string; netMinor: string }[];
   idempotencyKey: string;
 }) {
-  const [state, action, pending] = useActionState(requestRefundAction.bind(null, code), initialActionState);
+  const [state, action, pending] = useActionState(requestRefundAction, initialActionState);
   const err = state.fieldErrors ?? {};
   const v = state.ok ? {} : (state.values ?? {});
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -45,6 +45,7 @@ export function BuyerRefundForm({
       }}
     >
       {state.message && <Alert tone="danger">{state.message}</Alert>}
+      <input type="hidden" name="orderCode" value={code} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       {accessToken && <input type="hidden" name="k" value={accessToken} />}
       <fieldset>

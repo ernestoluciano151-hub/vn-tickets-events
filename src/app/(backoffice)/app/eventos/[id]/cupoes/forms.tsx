@@ -15,12 +15,13 @@ export function CreateCouponForm({
   currency: string;
   batches: { id: string; name: string }[];
 }) {
-  const [state, action, pending] = useActionState(createCouponAction.bind(null, eventId), initialActionState);
+  const [state, action, pending] = useActionState(createCouponAction, initialActionState);
   const err = state.fieldErrors ?? {};
   const v = state.ok ? {} : (state.values ?? {});
   const [type, setType] = useState(v.type ?? "PERCENTAGE");
   return (
     <form action={action} className="space-y-4" noValidate key={state.ok ? `ok-${state.message}` : "form"}>
+      <input type="hidden" name="eventId" value={eventId} />
       {state.message && <Alert tone={state.ok ? "success" : "danger"}>{state.message}</Alert>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Código" name="code" error={err.code} hint="3 a 30 letras, números ou hífen. O comprador escreve-o no checkout.">
@@ -117,12 +118,14 @@ export function EditCouponForm({
   maxRedemptions: number;
   expiresAtLocal: string;
 }) {
-  const [state, action, pending] = useActionState(updateCouponAction.bind(null, eventId, couponId), initialActionState);
+  const [state, action, pending] = useActionState(updateCouponAction, initialActionState);
   const err = state.fieldErrors ?? {};
   const v = state.ok ? {} : (state.values ?? {});
   const id = (f: string) => `${f}-${couponId}`;
   return (
     <form action={action} className="space-y-3" noValidate>
+      <input type="hidden" name="eventId" value={eventId} />
+      <input type="hidden" name="couponId" value={couponId} />
       {state.message && <Alert tone={state.ok ? "success" : "danger"}>{state.message}</Alert>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Limite de utilizações" name={id("maxRedemptions")} error={err.maxRedemptions}>

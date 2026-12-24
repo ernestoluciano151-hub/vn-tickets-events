@@ -5,6 +5,20 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    rules: {
+      // Um `bind` feito durante o render cria uma ação nova a cada tentativa. Num envio sem JavaScript o
+      // React suspende à espera dos argumentos ligados e volta a renderizar para sempre: um só POST
+      // ocupa um núcleo do servidor até ao reinício (ADR-0022).
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.name='useActionState'] > CallExpression[callee.property.name='bind']",
+          message: "Não usar .bind() dentro de useActionState: passar os identificadores em campos escondidos do formulário.",
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

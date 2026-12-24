@@ -11,8 +11,9 @@ import { db } from "@/shared/infrastructure/db";
 import { enforceRateLimit } from "@/shared/infrastructure/rate-limit";
 import { currentRequestMeta } from "@/shared/infrastructure/request";
 
-export async function acceptInvitationAction(token: string, _prev: ActionState, form: FormData): Promise<ActionState> {
-  const values = formValues(form);
+export async function acceptInvitationAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const values = formValues(form, ["password", "token"]);
+  const token = String(form.get("token") ?? "").slice(0, 256);
   let destination = "/app";
   try {
     const { ip, userAgent } = await currentRequestMeta();

@@ -84,11 +84,12 @@ export function CreateEventForm({ defaultCountry, defaultCurrency }: { defaultCo
 }
 
 export function CreateBatchForm({ eventId, currency }: { eventId: string; currency: string }) {
-  const [state, action, pending] = useActionState(createBatchAction.bind(null, eventId), initialActionState);
+  const [state, action, pending] = useActionState(createBatchAction, initialActionState);
   const err = state.fieldErrors ?? {};
   const v = state.ok ? {} : (state.values ?? {});
   return (
     <form action={action} className="space-y-3" noValidate key={state.ok ? "reset" : "form"}>
+      <input type="hidden" name="eventId" value={eventId} />
       {state.message && <Alert tone={state.ok ? "success" : "danger"}>{state.message}</Alert>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nome do lote" name="name" error={err.name}>
@@ -149,10 +150,11 @@ export function PublishButton({ eventId }: { eventId: string }) {
 }
 
 export function CreateGateForm({ eventId }: { eventId: string }) {
-  const [state, action, pending] = useActionState(createGateAction.bind(null, eventId), initialActionState);
+  const [state, action, pending] = useActionState(createGateAction, initialActionState);
   const err = state.fieldErrors ?? {};
   return (
     <form action={action} className="space-y-2" noValidate key={state.ok ? "reset" : "form"}>
+      <input type="hidden" name="eventId" value={eventId} />
       <div className="flex gap-2">
         <label htmlFor="gate-name" className="sr-only">
           Nome da portaria

@@ -36,12 +36,12 @@ function refresh(orderId?: string) {
   if (orderId) revalidatePath(`/app/reembolsos/pedido/${orderId}`);
 }
 
-export async function createRefundAction(orderId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
+export async function createRefundAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const values = formValues(form);
   try {
     const ctx = await requireAuth("finance.refund");
     await limit(ctx.userId);
-    const id = uuid.parse(orderId);
+    const id = uuid.parse(form.get("orderId"));
     const { status } = await createStaffRefund(db, ctx, getGatewayForProvider, {
       orderId: id,
       ticketIds: form.getAll("ticketIds"),
