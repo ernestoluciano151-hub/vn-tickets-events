@@ -13,7 +13,7 @@
 | SMS / WhatsApp | Ambos | Agregadores com cobertura AO/PT | Por avaliar | Opcional (OTP, avisos). |
 | Faturação certificada | Angola | Software certificado pela AGT ou integração com fornecedor certificado | Por avaliar | **Nenhuma conformidade declarada.** |
 | Faturação certificada | Portugal | Software certificado pela AT / SAF-T (PT) | Por avaliar | **Nenhuma conformidade declarada.** |
-| Alojamento | — | VPS (ex.: Contabo, referida na versão anterior do prompt) | Por decidir | Dimensionar após teste de carga. |
+| Alojamento | — | VPS Contabo que já serve o VN INVOICE | Escolhido em 2026-12-24, por instalar | Servidor partilhado (ADR-0024); passar a um VPS próprio se o teste de carga o pedir. |
 | Backups off-site | — | Armazenamento de objetos compatível S3, cifrado | Por avaliar | |
 | Monitorização | — | Uptime externo + métricas/logs | Por avaliar | |
 

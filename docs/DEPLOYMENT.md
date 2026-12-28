@@ -2,10 +2,20 @@
 
 > Ensaiado de ponta a ponta num computador, com contentores isolados (ADR-0022); ainda não num servidor. Cada passo que toca DNS, firewall, SSH, certificados ou produção requer **autorização explícita**.
 
+## Dois modos
+| | Servidor só para esta app | **Servidor partilhado** (ADR-0024) |
+|---|---|---|
+| Quem recebe o público | Nginx no host | O proxy que já lá está (Caddy) |
+| Limites de pedidos e logs sem tokens | O mesmo Nginx | Nginx em contentor (`proxy`), atrás do Caddy |
+| Como se escolhe | por omissão | `--behind-proxy` na secção 1 |
+
+O VPS da Contabo que já serve o VN INVOICE usa o segundo modo. O caminho é Cloudflare → Caddy → Nginx (`127.0.0.1:3180`) → app.
+
 ## Requisitos
-- VPS Linux com Docker Engine + Compose v2, `git`, `age` (`apt install age`) e Nginx no host; firewall a permitir só 22/80/443.
+- VPS Linux com Docker Engine + Compose v2, `git`, `age` (`apt install age`) e, no primeiro modo, Nginx no host; firewall a permitir só 22/80/443.
 - Não é preciso Node no servidor: tudo o que o usa corre em contentores.
 - Domínio a apontar para a VPS (ação manual do cliente).
+- **Swap** (2 a 4 GB) se o servidor não tiver nenhuma: construir a imagem é o momento de maior uso de memória, e num servidor partilhado a falta dela pode fazer o sistema terminar processos da outra aplicação.
 
 ## 1. Preparar
 ```bash
@@ -13,6 +23,8 @@ git clone <repositório privado> vn-tickets && cd vn-tickets
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w node:24-bookworm-slim \
   node --no-warnings scripts/setup-env.ts --production --url https://<domínio>
 ```
+Num servidor partilhado, acrescentar `--behind-proxy`: a app fica na porta 3100 e o Nginx na 3180, só em `127.0.0.1` (confirmar antes com `ss -ltn` que estão livres). O repositório é privado: o servidor precisa de uma chave de leitura (*deploy key*) só deste repositório.
+
 Cria o `.env` (permissões 600) com segredos aleatórios, sem os mostrar, e já com `NODE_ENV=production`, `TRUST_PROXY_HOPS=1` e sem base de testes nem dados de demonstração. Ficam por decidir: `PAYMENTS_MODE=mock` até haver gateway aprovado, `EMAIL_MODE=mock` até haver fornecedor (os emails **não chegam a ninguém**: recuperação de password, convites e avisos só se veem em `/admin/emails`) e `BACKUP_AGE_RECIPIENT` (secção 5).
 
 **`MFA_ENCRYPTION_KEY`** cifra os segredos TOTP (ADR-0011). Guardar uma cópia num cofre de segredos, **separada** dos backups da BD: sem ela, todos os utilizadores têm de reconfigurar a 2FA; com ela junto da BD, uma fuga de backups expõe os segredos.
@@ -29,14 +41,33 @@ bash scripts/deploy.sh update
 ```
 Constrói as imagens com a etiqueta do commit, arranca PostgreSQL e Redis, aplica as migrações, arranca a app e o worker e espera que fiquem saudáveis. Só depois grava `VN_VERSION` no `.env`. Recusa alterações locais por guardar, para a versão corresponder sempre a um commit.
 
-## 3. Nginx + TLS
-Copiar `deploy/nginx/vn-tickets.conf`, substituir o domínio, emitir certificados pelo método aprovado, `nginx -t`, recarregar. O modelo foi validado no Nginx 1.24 (Ubuntu 24.04) e no 1.28.
+## 3. Proxy e HTTPS
+
+### 3.1 Servidor só para esta app
+Copiar a pasta `deploy/nginx` para `/etc/nginx/vn-tickets` e o `vn-tickets.conf` para `/etc/nginx/conf.d/`, substituir o domínio, emitir certificados pelo método aprovado, `nginx -t`, recarregar. O modelo foi validado no Nginx 1.24 (Ubuntu 24.04) e no 1.28.
+
+### 3.2 Servidor partilhado (atrás do Caddy do VN INVOICE)
+O `deploy.sh` arranca o Nginx em contentor sozinho, porque `PROXY_HOST_PORT` está no `.env`. Falta ligar o Caddy, que **pertence ao VN INVOICE**: a alteração faz-se no repositório dele (`deploy/production/Caddyfile`), senão a próxima atualização do VN INVOICE apaga-a.
+
+1. **DNS (Cloudflare):** registo `A` `tickets` para o IP do servidor, com proxy (nuvem laranja), como os do VN INVOICE. SSL «Full (strict)» e «Always Use HTTPS» desligado já estão assim nesse domínio.
+2. **Caddyfile:** colar no fim o bloco de `deploy/caddy/vn-tickets.caddy`. No filtro do `log default` das opções globais, acrescentar `recuperar` à lista `reset-password|verify-email|convite`: é para lá que vai um erro do proxy, com o endereço completo do pedido.
+3. **Validar antes de aplicar**, na pasta do `compose.yaml` do VN INVOICE:
+   ```bash
+   docker run --rm -v "$PWD/Caddyfile":/etc/caddy/Caddyfile:ro caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile
+   ```
+4. **Aplicar:** `docker compose --env-file app.env up -d --force-recreate --no-deps caddy`. **Interrompe também o VN INVOICE** durante uns segundos. É preciso recriar: o Caddyfile está montado como ficheiro, e um ficheiro substituído não chega ao contentor com um simples `reload`.
+5. **Voltar atrás:** repor o Caddyfile anterior e repetir o passo 4. O VN INVOICE não depende de nada do VN Tickets; com este parado, só `tickets.` responde 502.
+
+**IP do visitante.** O Caddy só aceita o `CF-Connecting-IP` da Cloudflare a ligações que vêm dos endereços dela, e entrega esse IP ao Nginx. Se a Cloudflare mudar a [lista](https://www.cloudflare.com/ips/), atualizar o Caddyfile: sem isso, os visitantes que entram pelos endereços novos contam todos como um só IP e podem ser recusados.
+
+**Recursos.** Os contentores têm tetos de memória e processador (`APP_MEMORY_LIMIT`, `APP_CPU_LIMIT`, `POSTGRES_…`, `WORKER_…`, com valores por omissão no `docker-compose.yml`). A **construção** da imagem não tem teto: atualizar fora das horas de uso do VN INVOICE.
 
 **Limites por IP (ADR-0023).** As páginas do comprador (`/`, `/e/`, `/pedido/`, `/pagamento-simulado/`) usam a zona `vn_public`: 60 pedidos/s por IP, com até 260 em espera em vez de recusa. O resto continua em `vn_general` (20/s) e `vn_auth` (10/min). Se um provider de pagamento real tiver páginas de retorno próprias, juntá-las à `location` do comprador. Depois do teste de carga no servidor real, rever em conjunto a taxa de `vn_public` e `IP_CEILING_PER_MINUTE` (`src/modules/ticketing/application/purchase-limits.ts`): ambos partem do ritmo ensaiado.
 
 ## 4. Verificar
 - `curl -fsS https://<domínio>/api/health/live`
-- `curl -fsS http://127.0.0.1:3000/api/health/ready` (na VPS; só `{"status":…}` sem token)
+- `curl -fsS http://127.0.0.1:3000/api/health/ready` (na VPS; só `{"status":…}` sem token). Em servidor partilhado, a porta é a 3100 aqui e nas secções seguintes.
+- Em servidor partilhado: `docker compose --profile proxy logs --tail 5 proxy` depois de abrir o site. O `remoteAddr` tem de ser o IP de quem o abriu, e não um da Cloudflare nem um `172.…`.
 - Fluxo completo em modo mock: compra → bilhete → check-in.
 
 ## 5. Backups
@@ -109,7 +140,7 @@ bash scripts/deploy.sh status              # versão em uso e imagens disponíve
 bash scripts/deploy.sh rollback <versão>   # volta a uma imagem já construída
 ```
 - Se a construção, o backup ou a migração falharem, a versão antiga continua a servir. Se a nova arrancar mas não ficar saudável, o script para e mostra o comando para voltar atrás.
-- Há instância única (ADR-0006): a troca interrompe o serviço durante alguns segundos (cerca de 5 s no ensaio). Não atualizar durante um evento; os terminais em modo offline continuam a validar (ADR-0009).
+- Há instância única (ADR-0006): a troca interrompe o serviço durante alguns segundos (5 a 8 s nos ensaios). Não atualizar durante um evento; os terminais em modo offline continuam a validar (ADR-0009).
 - **O rollback não mexe na base de dados.** As migrações têm de ser aditivas e compatíveis com a versão anterior (expand → migrate → contract). Restaurar um backup perde as vendas feitas entretanto: é o último recurso.
 - Cada versão ocupa disco. Manter as duas ou três últimas e apagar as outras com `docker image rm vn-tickets-app:<versão> vn-tickets-migrate:<versão>`.
 

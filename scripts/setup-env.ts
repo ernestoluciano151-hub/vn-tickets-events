@@ -10,7 +10,8 @@
  * dependem de outras (URLs com password) têm de ser revistas à mão.
  *
  * `--production --url https://<domínio>` cria o `.env` de um servidor: NODE_ENV=production, um proxy
- * de confiança (Nginx) e sem base de testes nem dados de demonstração. Corre só com Node ≥ 22.18, sem
+ * de confiança (Nginx) e sem base de testes nem dados de demonstração. Com `--behind-proxy`, para um servidor
+ * onde outro proxy já ocupa as portas 80/443, usa as portas locais 3100 (app) e 3180 (Nginx). Corre só com Node ≥ 22.18, sem
  * instalar dependências (num servidor sem Node: ver docs/DEPLOYMENT.md).
  */
 import { generateKeyPairSync, randomBytes } from "node:crypto";
@@ -21,6 +22,7 @@ const root = resolve(import.meta.dirname, "..");
 const target = resolve(root, ".env");
 const addMissing = process.argv.includes("--add-missing");
 const production = process.argv.includes("--production");
+const behindProxy = process.argv.includes("--behind-proxy");
 
 /** Origem pública do servidor. Só HTTPS: os cookies de sessão são `Secure` em produção. */
 function productionUrl(): string {
@@ -51,6 +53,11 @@ function independentSecrets(): Record<string, string> {
     MONITORING_TOKEN: secret(32),
     SEED_DEMO_PASSWORD: secret(12),
   };
+}
+
+if (behindProxy && !production) {
+  console.error("--behind-proxy só se usa com --production.");
+  process.exit(1);
 }
 
 if (addMissing) {
@@ -108,7 +115,13 @@ const replacements: Record<string, string> = {
 };
 
 const productionValues: Record<string, string> = production
-  ? { NODE_ENV: "production", APP_URL: productionUrl(), TRUST_PROXY_HOPS: "1", POSTGRES_CREATE_TEST_DB: "false" }
+  ? {
+      NODE_ENV: "production",
+      APP_URL: productionUrl(),
+      TRUST_PROXY_HOPS: "1",
+      POSTGRES_CREATE_TEST_DB: "false",
+      ...(behindProxy ? { APP_HOST_PORT: "3100", PROXY_HOST_PORT: "3180" } : {}),
+    }
   : {};
 /** Só servem em desenvolvimento: num servidor não chegam a ser escritas. */
 const DEVELOPMENT_ONLY = new Set(["DATABASE_URL_TEST", "SEED_DEMO_PASSWORD"]);

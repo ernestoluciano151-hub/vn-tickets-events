@@ -14,7 +14,8 @@ umask 077
 cd "$(dirname "$0")/.."
 [[ -f .env ]] || { echo "Falta o .env (ver docs/DEPLOYMENT.md, secção 1)." >&2; exit 1; }
 
-current_version() { sed -n 's/^VN_VERSION=//p' .env | tail -n 1; }
+env_value() { sed -n "s/^$1=//p" .env | tail -n 1; }
+current_version() { env_value VN_VERSION; }
 
 save_version() {
   local tmp=".env.deploy.$$"
@@ -23,10 +24,23 @@ save_version() {
 }
 
 start_version() {
-  VN_VERSION="$1" docker compose --profile app up -d --no-build --wait --wait-timeout 180 app worker
+  VN_VERSION="$1" docker compose --profile app up -d --no-build --wait --wait-timeout 180 app worker || return 1
+  if [[ -n "$PROXY_PORT" ]]; then
+    # Primeiro a app, para o proxy ter a quem perguntar. O `reload` aplica regras novas sem cortar ligações.
+    docker compose --profile app --profile proxy up -d --no-deps --wait --wait-timeout 60 proxy || return 1
+    docker compose --profile proxy exec -T proxy nginx -c /etc/nginx/vn-tickets/container.conf -s reload || return 1
+  fi
+}
+
+# Uma regra inválida no Nginx tem de parar a atualização antes de tocar no que está a correr.
+check_proxy() {
+  [[ -n "$PROXY_PORT" ]] || return 0
+  docker compose --profile proxy run --rm --no-deps -T proxy -t
 }
 
 PREVIOUS="$(current_version)"
+# Preenchido só quando outro proxy ocupa as portas 80/443 (ADR-0024): liga o Nginx em contentor.
+PROXY_PORT="$(env_value PROXY_HOST_PORT)"
 
 case "${1:-}" in
   update)
@@ -35,6 +49,7 @@ case "${1:-}" in
     fi
     VERSION="$(git rev-parse --short=12 HEAD)"
     echo "Versão $VERSION (em uso: ${PREVIOUS:-nenhuma})"
+    check_proxy
     # Construir primeiro: se falhar, nada mudou no que está a correr.
     VN_VERSION="$VERSION" docker compose --profile app build app migrate
     docker compose up -d --wait postgres redis

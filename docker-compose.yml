@@ -44,6 +44,7 @@ services:
       resources:
         limits:
           memory: ${POSTGRES_MEMORY_LIMIT:-1g}
+          cpus: ${POSTGRES_CPU_LIMIT:-2}
 
   redis:
     image: redis:7-alpine
@@ -91,7 +92,7 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
     ports:
-      # Nginx no host faz proxy para 127.0.0.1:3000. Nunca expor diretamente.
+      # Só no próprio servidor: o público entra sempre por um proxy. Nunca expor diretamente.
       - "127.0.0.1:${APP_HOST_PORT:-3000}:3000"
     networks: [backend]
     healthcheck:
@@ -105,6 +106,12 @@ services:
       options:
         max-size: "20m"
         max-file: "5"
+    # Tetos para a app não esgotar um servidor partilhado com outras (ADR-0024).
+    deploy:
+      resources:
+        limits:
+          memory: ${APP_MEMORY_LIMIT:-1536m}
+          cpus: ${APP_CPU_LIMIT:-2}
 
   # Worker da outbox (publicação de eventos para o dashboard em tempo real).
   worker:
@@ -130,6 +137,42 @@ services:
       retries: 3
       start_period: 30s
     logging: *app-logging
+    deploy:
+      resources:
+        limits:
+          memory: ${WORKER_MEMORY_LIMIT:-512m}
+          cpus: ${WORKER_CPU_LIMIT:-1}
+
+  # Nginx com os limites de pedidos, para servidores onde outro proxy já ocupa as portas 80/443 (ADR-0024).
+  # Só arranca com PROXY_HOST_PORT no .env (scripts/deploy.sh trata disso).
+  proxy:
+    profiles: ["proxy"]
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    entrypoint: ["nginx", "-c", "/etc/nginx/vn-tickets/container.conf", "-g", "daemon off;"]
+    user: "101:101"
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      # A pasta e não o ficheiro: um `git pull` troca os ficheiros, e um ficheiro montado ficaria na versão antiga.
+      - ./deploy/nginx:/etc/nginx/vn-tickets:ro
+    ports:
+      - "127.0.0.1:${PROXY_HOST_PORT:-3180}:8080"
+    networks: [backend]
+    # Pergunta à app, através do Nginx: saudável quer dizer que o caminho todo responde.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *app-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: ${PROXY_CPU_LIMIT:-0.5}
 
   # Migrações one-shot: `docker compose --profile app run --rm migrate` (antes de subir app/worker).
   migrate:

@@ -14,7 +14,7 @@ Atualizado: 2026-12-15.
 | Logger JSON com redação de segredos | done | |
 | Lint, typecheck, testes (Vitest unit + integração) | done | 304 testes |
 | Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
-| Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
+| Nginx (modelo) | done | `deploy/nginx/` — no host ou em contentor atrás de outro proxy (ADR-0024) |
 | Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
 | CI (GitHub Actions) | done | ADR-0010: lint, tipos, testes, migrations, build e imagem Docker em cada PR; sem segredos |
 
@@ -69,7 +69,8 @@ Atualizado: 2026-12-15.
 |---|---|---|
 | Ensaio do deploy (local) | done | ADR-0022 — do zero, com HTTPS, atualização, regresso e versão partida; `scripts/deploy.sh`, imagens por versão, `.env` de produção sem Node no servidor |
 | Limites de pedidos para IP partilhados | done | ADR-0023 — sessão de compra anónima, teto por IP folgado, reservas por pagar limitadas por sessão, email e IP, cupões por códigos errados; zona `vn_public` no Nginx |
-| Provisionamento VPS, DNS, TLS | blocked | Requer autorização explícita e acesso |
+| Instalação em servidor partilhado | done (ensaiada) | ADR-0024 — atrás do Caddy do VN INVOICE e da Cloudflare, com Nginx em contentor e tetos de recursos; por aplicar no servidor |
+| Provisionamento VPS, DNS, TLS | blocked | VPS Contabo e endereço `tickets.vninvoice.co.ao` escolhidos; requer autorização explícita para o acesso e as alterações |
 | Monitorização / alertas / logs centralizados | done | ADR-0015 — readiness com PostgreSQL (503), Redis, heartbeat do worker e atraso da outbox (degradado, 200), detalhe só com `MONITORING_TOKEN`; métricas Prometheus em `/api/internal/metrics` (token; Nginx bloqueia `/api/internal/`), código próprio sem dependências: HTTP por rota/estado, latência do check-in, outbox, webhooks, reembolsos, reservas, autenticação, rate limiting, worker, processo; logs JSON com `requestId` do Nginx → app → outbox → worker; alertas com limiares documentados em `deploy/monitoring/` (Prometheus, Alertmanager sem canais externos, node-exporter, métrica de backup). Configuração não aplicada num servidor; escolha de agregador de logs e canal de alertas fica para o titular |
 | Teste de carga realista (k6) na VPS alvo | todo | Script pronto e ensaiado (`deploy/load/`, ADR-0022); medições locais não são representativas |
 | Backups off-site cifrados + drill periódico | todo | Cifra com `age` e restauro ensaiados (ADR-0022); falta o destino off-site e a rotina no servidor |
