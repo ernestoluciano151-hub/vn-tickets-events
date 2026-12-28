@@ -426,6 +426,10 @@ model Order {
   status               OrderStatus @default(PENDING_PAYMENT)
   reservationExpiresAt DateTime    @map("reservation_expires_at") @db.Timestamptz(3)
   paidAt               DateTime?   @map("paid_at") @db.Timestamptz(3)
+  // Origem da reserva (HMAC por evento), só para limitar lugares por pagar. Apagada quando o pedido
+  // deixa de estar pendente (ADR-0023).
+  originIpHash         String?     @map("origin_ip_hash")
+  originSessionHash    String?     @map("origin_session_hash")
   createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 

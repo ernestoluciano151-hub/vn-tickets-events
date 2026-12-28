@@ -49,6 +49,8 @@ Cada módulo tem `domain/` (regras puras, sem I/O), `application/` (casos de uso
 
 CSP com nonce por pedido (`src/proxy.ts`), HSTS em produção, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` (câmara só em `self`). Cookies `HttpOnly`, `SameSite=Lax`, `Secure` em produção (`__Host-` para a sessão). Rate limiting em Redis com fallback em memória. Ver ADR-0005.
 
+**Limites da compra (ADR-0023):** apertados por sessão de compra (cookie anónimo assinado, emitido em `/e/…`) e por email; por IP há só um teto folgado, porque os operadores móveis põem muitos compradores atrás do mesmo endereço. A retenção de lugares é travada na BD, contando as reservas por pagar por sessão, por email e por IP dentro da transação do checkout (`hold-quota.ts`).
+
 ## Dados (principais tabelas)
 
 `organizations`, `users`, `memberships`, `sessions`, `events`, `ticket_batches`, `orders`, `order_items`, `payments`, `tickets`, `gates`, `devices`, `checkin_logs`, `refunds`, `ledger_entries`, `payout_requests`, `discount_coupons`, `webhook_events`, `audit_logs`, `outbox_events`. Esquema em `prisma/schema.prisma`; constraints adicionais na migração inicial.
@@ -69,4 +71,4 @@ CSP com nonce por pedido (`src/proxy.ts`), HSTS em produção, `X-Frame-Options:
 
 ## Decisões
 
-Ver `docs/decisions/` (ADR-0001 a ADR-0022).
+Ver `docs/decisions/` (ADR-0001 a ADR-0023).

@@ -23,19 +23,26 @@ function couponError(message: string, code: "VALIDATION" | "CONFLICT" = "VALIDAT
   return new AppError(code, message, { [COUPON_FIELD]: message });
 }
 
+const UNKNOWN_COUPON = "Código de cupão inválido.";
+
+/** O código não existe (ou está desativado): é o único resultado que conta como tentativa de adivinhar. */
+export function isUnknownCouponError(error: unknown): boolean {
+  return error instanceof AppError && error.details?.[COUPON_FIELD] === UNKNOWN_COUPON;
+}
+
 /**
  * Valida um cupão para um evento (sem reservar). Usado na pré-visualização e antes da transação
  * do checkout; a reserva atómica (`reserveCouponUse`) volta a verificar tudo dentro da transação.
  */
 export async function resolveCoupon(db: DbClient, eventId: string, rawCode: string, now: Date): Promise<ResolvedCoupon> {
   const code = normalizeCouponCode(rawCode);
-  if (!code) throw couponError("Código de cupão inválido.");
+  if (!code) throw couponError(UNKNOWN_COUPON);
   const coupon = await db.discountCoupon.findUnique({
     where: { eventId_code: { eventId, code } },
     include: { batches: { select: { batchId: true } } },
   });
   // Cupão inexistente ou desativado: a mesma mensagem, para não revelar códigos que existem.
-  if (!coupon || !coupon.active) throw couponError("Código de cupão inválido.");
+  if (!coupon || !coupon.active) throw couponError(UNKNOWN_COUPON);
   if (coupon.expiresAt && coupon.expiresAt <= now) throw couponError("Este cupão expirou.");
   if (coupon.timesRedeemed >= coupon.maxRedemptions) {
     throw couponError("Este cupão já atingiu o limite de utilizações.", "CONFLICT");

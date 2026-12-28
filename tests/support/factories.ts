@@ -107,14 +107,15 @@ export async function createPublishedEvent(ctx: AuthContext, opts: { quantity?: 
 
 /** Dependências dos convites da equipa (token derivado por HMAC, ADR-0019). */
 export const INVITE_DEPS = { linkSecret: ORDER_SECRET };
-export const checkoutDeps = { gateway, reservationMinutes: 15, orderAccessSecret: ORDER_SECRET };
+export const checkoutDeps = { gateway, reservationMinutes: 15, orderAccessSecret: ORDER_SECRET, origin: null };
 
 export function checkoutInput(eventSlug: string, batchId: string, quantity = 1) {
   return {
     eventSlug,
     idempotencyKey: randomUUID(),
     buyerName: "Comprador Teste",
-    buyerEmail: "comprador@exemplo.test",
+    // Um comprador diferente por chamada: há um limite de reservas por pagar por email (ADR-0023).
+    buyerEmail: `comprador-${randomUUID().slice(0, 8)}@exemplo.test`,
     items: [{ batchId, quantity }],
   };
 }

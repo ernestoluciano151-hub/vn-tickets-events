@@ -12,7 +12,7 @@ Atualizado: 2026-12-15.
 | Geração de `.env` com segredos aleatórios | done | `npm run setup:env` — recusa sobrescrever, nunca imprime |
 | Prisma schema + migrações + constraints SQL | done | CHECK, índices únicos parciais, trigger append-only no ledger |
 | Logger JSON com redação de segredos | done | |
-| Lint, typecheck, testes (Vitest unit + integração) | done | 281 testes |
+| Lint, typecheck, testes (Vitest unit + integração) | done | 304 testes |
 | Dockerfile (standalone + worker + migrate) | done | Build local verificado; não implantado |
 | Nginx (modelo) | done | `deploy/nginx/vn-tickets.conf` — requer domínio e certificados |
 | Backup / restauro | done | `scripts/backup.sh`, `scripts/restore.sh` — drill testado em base temporária |
@@ -68,6 +68,7 @@ Atualizado: 2026-12-15.
 | Item | Estado | Notas |
 |---|---|---|
 | Ensaio do deploy (local) | done | ADR-0022 — do zero, com HTTPS, atualização, regresso e versão partida; `scripts/deploy.sh`, imagens por versão, `.env` de produção sem Node no servidor |
+| Limites de pedidos para IP partilhados | done | ADR-0023 — sessão de compra anónima, teto por IP folgado, reservas por pagar limitadas por sessão, email e IP, cupões por códigos errados; zona `vn_public` no Nginx |
 | Provisionamento VPS, DNS, TLS | blocked | Requer autorização explícita e acesso |
 | Monitorização / alertas / logs centralizados | done | ADR-0015 — readiness com PostgreSQL (503), Redis, heartbeat do worker e atraso da outbox (degradado, 200), detalhe só com `MONITORING_TOKEN`; métricas Prometheus em `/api/internal/metrics` (token; Nginx bloqueia `/api/internal/`), código próprio sem dependências: HTTP por rota/estado, latência do check-in, outbox, webhooks, reembolsos, reservas, autenticação, rate limiting, worker, processo; logs JSON com `requestId` do Nginx → app → outbox → worker; alertas com limiares documentados em `deploy/monitoring/` (Prometheus, Alertmanager sem canais externos, node-exporter, métrica de backup). Configuração não aplicada num servidor; escolha de agregador de logs e canal de alertas fica para o titular |
 | Teste de carga realista (k6) na VPS alvo | todo | Script pronto e ensaiado (`deploy/load/`, ADR-0022); medições locais não são representativas |

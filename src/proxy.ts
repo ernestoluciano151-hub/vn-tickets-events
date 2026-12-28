@@ -1,4 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
+import {
+  BUYER_SESSION_MAX_AGE_SECONDS,
+  buyerSessionCookieName,
+  issueBuyerSession,
+  readBuyerSession,
+} from "@/modules/ticketing/domain/buyer-session";
 
 /**
  * CSP com nonce por pedido (scripts). Estilos: 'unsafe-inline' é necessário para atributos
@@ -34,7 +40,22 @@ export function proxy(request: NextRequest) {
   if (!isDev) {
     response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
   }
+  if (request.nextUrl.pathname.startsWith("/e/")) ensureBuyerSession(request, response);
   return response;
+}
+
+/** Sessão de compra anónima para os limites por browser (ADR-0023). Sem segredo configurado, não é emitida. */
+function ensureBuyerSession(request: NextRequest, response: NextResponse) {
+  const secret = process.env.ORDER_ACCESS_SECRET;
+  const name = buyerSessionCookieName();
+  if (!secret || readBuyerSession(secret, request.cookies.get(name)?.value)) return;
+  response.cookies.set(name, issueBuyerSession(secret), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: BUYER_SESSION_MAX_AGE_SECONDS,
+  });
 }
 
 export const config = {

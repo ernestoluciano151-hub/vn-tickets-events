@@ -13,7 +13,7 @@ O prompt mestre exige: "Reembolsos devem respeitar o montante efetivamente pago,
 - **Comprador:** na página do pedido (o mesmo acesso por token HMAC do ADR-0004), escolhe os bilhetes e escreve o motivo. O pedido fica `REQUESTED` e os bilhetes continuam válidos até à decisão.
   - **Política:** até ao início do evento; a qualquer momento se o evento foi cancelado. Depois disso, só a equipa pode reembolsar.
   - No máximo um pedido por decidir em cada pedido (índice único parcial).
-  - Rate limit: 5 por hora por pedido e 20 por hora por IP.
+  - Rate limit: 5 por hora por pedido e 20 por hora por IP. *(Desde o ADR-0023, por IP só contam os acessos recusados.)*
 - **Equipa** (`finance.refund`: organizador e responsável financeiro):
   - aprova ou recusa os pedidos dos compradores; a recusa exige um motivo, que o comprador vê;
   - cria reembolsos diretamente a partir do pedido (procura por código, email ou nome). Um reembolso criado pela equipa fica aprovado no momento.

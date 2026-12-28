@@ -32,6 +32,8 @@ Constrói as imagens com a etiqueta do commit, arranca PostgreSQL e Redis, aplic
 ## 3. Nginx + TLS
 Copiar `deploy/nginx/vn-tickets.conf`, substituir o domínio, emitir certificados pelo método aprovado, `nginx -t`, recarregar. O modelo foi validado no Nginx 1.24 (Ubuntu 24.04) e no 1.28.
 
+**Limites por IP (ADR-0023).** As páginas do comprador (`/`, `/e/`, `/pedido/`, `/pagamento-simulado/`) usam a zona `vn_public`: 60 pedidos/s por IP, com até 260 em espera em vez de recusa. O resto continua em `vn_general` (20/s) e `vn_auth` (10/min). Se um provider de pagamento real tiver páginas de retorno próprias, juntá-las à `location` do comprador. Depois do teste de carga no servidor real, rever em conjunto a taxa de `vn_public` e `IP_CEILING_PER_MINUTE` (`src/modules/ticketing/application/purchase-limits.ts`): ambos partem do ritmo ensaiado.
+
 ## 4. Verificar
 - `curl -fsS https://<domínio>/api/health/live`
 - `curl -fsS http://127.0.0.1:3000/api/health/ready` (na VPS; só `{"status":…}` sem token)
@@ -95,7 +97,7 @@ Interfaces só em `127.0.0.1` (Prometheus 9090, Alertmanager 9093): aceder por t
 | `VNCheckinLatency*` | carga da BD e pool de ligações; em evento, mudar os terminais para modo offline (ADR-0009) |
 | `VNWebhooks*` | logs `webhook.verification_failed` / `webhook.processing_failed`; tabela `webhook_events` |
 | `VNRefunds*` | `/app/reembolsos`; tabela `refunds` (`failure_reason`) |
-| `VNLoginFailuresSpike` / `VNRateLimitingSustained` | `audit_logs` (`auth.login_failed`); IPs no access log do Nginx |
+| `VNLoginFailuresSpike` / `VNRateLimitingSustained` | `audit_logs` (`auth.login_failed`); IPs no access log do Nginx. A regra diz o que recusou: `hold:ip`, `checkout:ip` ou `coupon-guess:ip-event` na abertura das vendas podem ser compradores a mais no mesmo IP (ADR-0023); `*:session` e `hold:email` são um só browser ou email |
 | `VNDiskSpace*` | `df -h`; backups locais antigos, logs, volumes Docker (`docker system df`) |
 | `VNBackup*` | correr `scripts/backup.sh` à mão e ver o erro; confirmar o cron |
 
@@ -124,7 +126,8 @@ docker run --rm --network host -v "$PWD/deploy/load":/load:ro \
 ```
 - Limites: página p95 < 800 ms, compra completa p95 < 3 s, check-in p95 < 300 ms, menos de 1 % de falhas, **zero** entradas duplas. O k6 termina com erro se algum falhar.
 - `dropped_iterations` acima de zero quer dizer que o servidor não acompanhou o ritmo pedido.
-- Fala diretamente com a app, com um IP simulado por comprador, porque os limites por IP travariam um gerador com um só IP. Não mede o TLS nem o Nginx.
+- Fala diretamente com a app, com um IP simulado por comprador. Não mede o TLS nem o Nginx.
+- Para simular uma abertura com todos os compradores atrás do mesmo IP, usar `BASE_URL=https://<domínio>`: o Nginx substitui o IP simulado pelo do gerador. Passa até 5 compras/s (o teto por IP) e no máximo 3 contas de operador, por causa do limite de `/entrar`.
 
 ## Dimensionamento inicial
 Ajustar `POSTGRES_SHARED_BUFFERS` (~25% da RAM dedicada), `POSTGRES_MAX_CONNECTIONS`, `REDIS_MAXMEMORY` e o pool do Prisma (`connection_limit` no `DATABASE_URL`). Fazer teste de carga (k6) na VPS antes do primeiro evento real.

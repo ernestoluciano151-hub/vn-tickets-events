@@ -5,6 +5,7 @@ import { z } from "zod";
 import { processPaymentWebhook } from "@/modules/payments/application/process-webhook";
 import { buildMockWebhook } from "@/modules/payments/infrastructure/mock-gateway";
 import { getGatewayForProvider, getPaymentsMode } from "@/modules/payments/infrastructure/registry";
+import { mockPaymentRules } from "@/modules/ticketing/application/purchase-limits";
 import { signQrToken } from "@/modules/ticketing/domain/qr-token";
 import { getQrKeys } from "@/modules/ticketing/infrastructure/keys";
 import { db } from "@/shared/infrastructure/db";
@@ -17,10 +18,10 @@ import { currentRequestMeta } from "@/shared/infrastructure/request";
  */
 export async function simulatePaymentAction(form: FormData): Promise<void> {
   if (getPaymentsMode() !== "mock") throw new Error("Simulador indisponível");
-  const { ip } = await currentRequestMeta();
-  await enforceRateLimit({ key: `mockpay:ip:${ip}`, limit: 20, windowSeconds: 60 });
-
   const paymentId = z.uuid().parse(form.get("paymentId"));
+  const { ip } = await currentRequestMeta();
+  await enforceRateLimit(...mockPaymentRules(ip, paymentId));
+
   const outcome = z.enum(["approve", "decline"]).parse(form.get("outcome"));
   const payment = await db.payment.findFirst({
     where: { id: paymentId, provider: "MOCK" },

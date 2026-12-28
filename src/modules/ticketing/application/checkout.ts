@@ -8,6 +8,7 @@ import { logger } from "@/shared/infrastructure/logger";
 import type { PaymentGateway } from "@/modules/payments/domain/gateway";
 import { priceOrder } from "../domain/pricing";
 import { type ResolvedCoupon, reserveCouponUse, resolveCoupon } from "./coupons";
+import { assertHoldQuota, type BuyerOrigin, CLEARED_ORIGIN, hashOrigin } from "./hold-quota";
 import { releaseOrderHolds } from "./holds";
 import { orderAccessToken } from "./order-access";
 import { releaseExpiredReservations } from "./reservations";
@@ -42,6 +43,8 @@ export interface CheckoutDeps {
   gateway: PaymentGateway;
   reservationMinutes: number;
   orderAccessSecret: string;
+  /** De onde vem o pedido, para limitar as reservas por pagar (ADR-0023). `null`: sem origem conhecida. */
+  origin: BuyerOrigin | null;
   now?: () => Date;
 }
 
@@ -56,6 +59,7 @@ export interface CheckoutResult {
  * Inicia uma compra:
  *  1. Idempotência pela `idempotencyKey` do formulário.
  *  2. Reserva de stock com UPDATE condicional (impede overselling sob concorrência).
+ *     e limite de reservas por pagar por email, sessão e IP.
  *  3. Cupão (opcional): utilização reservada com UPDATE condicional na mesma transação.
  *  4. Pedido + linhas com snapshot de preço/moeda + pagamento PENDING, na mesma transação.
  *  5. Criação do checkout no provider FORA da transação (sem chamadas externas com locks).
@@ -121,6 +125,7 @@ export async function startCheckout(db: PrismaClient, raw: unknown, deps: Checko
 
   const reservationExpiresAt = new Date(now.getTime() + deps.reservationMinutes * 60_000);
   const orderCode = publicCode("VN", 2, 4);
+  const origin = hashOrigin(deps.orderAccessSecret, event.id, deps.origin);
 
   const { orderId, paymentId } = await db.$transaction(async (tx) => {
     // Ordenar por ID evita deadlocks entre pedidos concorrentes com vários lotes.
@@ -135,6 +140,8 @@ export async function startCheckout(db: PrismaClient, raw: unknown, deps: Checko
         throw new AppError("SOLD_OUT", `Já não há bilhetes suficientes no lote "${line.batch.name}".`);
       }
     }
+    // Depois do UPDATE: a linha do lote está bloqueada, por isso compras simultâneas contam-se umas às outras.
+    await assertHoldQuota(tx, { eventId: event.id, buyerEmail: input.buyerEmail, origin, lines, now });
     // Reserva a utilização do cupão na mesma transação: se falhar, os lugares também não ficam presos.
     if (coupon) await reserveCouponUse(tx, coupon.id, now);
     const order = await tx.order.create({
@@ -153,6 +160,7 @@ export async function startCheckout(db: PrismaClient, raw: unknown, deps: Checko
         couponCode: coupon?.code,
         totalMinor: pricing.total.amountMinor,
         reservationExpiresAt,
+        ...origin,
         items: {
           create: pricing.lines.map((l) => ({
             batchId: l.batchId,
@@ -221,7 +229,7 @@ export async function cancelPendingOrder(db: PrismaClient, orderId: string, reas
   return db.$transaction(async (tx) => {
     const { count } = await tx.order.updateMany({
       where: { id: orderId, status: "PENDING_PAYMENT" },
-      data: { status: "CANCELLED" },
+      data: { status: "CANCELLED", ...CLEARED_ORIGIN },
     });
     if (count !== 1) return false;
     await releaseOrderHolds(tx, orderId);
