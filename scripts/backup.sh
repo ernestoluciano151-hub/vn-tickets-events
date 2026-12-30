@@ -8,7 +8,11 @@
 # Com BACKUP_AGE_RECIPIENT=age1… no .env (ou no ambiente) o ficheiro é cifrado com `age` (.dump.age). Só a
 # chave PÚBLICA está no servidor: quem ficar com os ficheiros não os consegue ler. A chave privada
 # guarda-se fora (ver docs/DEPLOYMENT.md).
-# Recomendado: cron diário + cópia off-site cifrada (ver docs/DEPLOYMENT.md). Testar restauros.
+# Com BACKUP_REMOTE=<remoto>:<contentor> no .env (ou no ambiente) envia o ficheiro cifrado e o seu SHA-256
+# para fora do servidor com o rclone, configurado em BACKUP_RCLONE_CONFIG (por omissão
+# ~/.config/vn-tickets/rclone.conf). Nunca envia um backup em claro. Se o envio falhar, o ficheiro fica
+# no servidor e o script termina com erro. BACKUP_REMOTE= (vazio, no ambiente) salta o envio dessa vez.
+# Recomendado: cron diário (ver docs/DEPLOYMENT.md). Testar restauros.
 set -euo pipefail
 umask 077
 
@@ -21,6 +25,15 @@ if [[ -n "$RECIPIENT" ]]; then
   # Falhar antes de criar um ficheiro em claro.
   command -v age > /dev/null || { echo "BACKUP_AGE_RECIPIENT definido, mas o 'age' não está instalado." >&2; exit 1; }
   [[ "$RECIPIENT" =~ ^age1[a-z0-9]+$ ]] || { echo "BACKUP_AGE_RECIPIENT tem de ser uma chave pública age (age1…)." >&2; exit 1; }
+fi
+REMOTE="${BACKUP_REMOTE-}"
+if [[ -z "${BACKUP_REMOTE+definido}" && -f .env ]]; then REMOTE="$(sed -n 's/^BACKUP_REMOTE=//p' .env | tail -n 1)"; fi
+RCLONE_CONF="${BACKUP_RCLONE_CONFIG:-${HOME:-}/.config/vn-tickets/rclone.conf}"
+if [[ -n "$REMOTE" ]]; then
+  [[ -n "$RECIPIENT" ]] || { echo "BACKUP_REMOTE definido sem BACKUP_AGE_RECIPIENT: um backup em claro não sai do servidor." >&2; exit 1; }
+  [[ "$REMOTE" =~ ^[A-Za-z0-9_-]+:[A-Za-z0-9._/-]+$ ]] || { echo "BACKUP_REMOTE tem de ter a forma <remoto>:<contentor>." >&2; exit 1; }
+  command -v rclone > /dev/null || { echo "BACKUP_REMOTE definido, mas o 'rclone' não está instalado." >&2; exit 1; }
+  [[ -s "$RCLONE_CONF" ]] || { echo "BACKUP_REMOTE definido, mas falta a configuração do rclone em $RCLONE_CONF." >&2; exit 1; }
 fi
 DIR="backups"
 mkdir -p "$DIR"
@@ -46,7 +59,16 @@ else
 fi
 chmod 600 "$OUT"
 if [[ -z "$RECIPIENT" ]]; then echo "Aviso: backup SEM cifra (BACKUP_AGE_RECIPIENT por definir)." >&2; fi
-echo "Backup criado: $OUT ($(du -h "$OUT" | cut -f1))"
+echo "$(date -u +%FT%TZ) Backup criado: $OUT ($(du -h "$OUT" | cut -f1))"
+
+if [[ -n "$REMOTE" ]]; then
+  (cd "$DIR" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
+  for f in "$OUT" "$OUT.sha256"; do
+    rclone --config "$RCLONE_CONF" --contimeout 30s --timeout 5m copy "$f" "$REMOTE/" || {
+      echo "$(date -u +%FT%TZ) ERRO: o backup ficou só no servidor; o envio para $REMOTE falhou." >&2; exit 1; }
+  done
+  echo "$(date -u +%FT%TZ) Enviado para $REMOTE"
+fi
 
 # Métricas para a monitorização (só com sucesso; escrita atómica para o node-exporter não ler a meio).
 if [ -n "${BACKUP_METRICS_DIR:-}" ]; then
@@ -68,6 +90,6 @@ fi
 # Retenção local (apenas ficheiros deste script, cifrados ou não). O nome ordena por data.
 find "$DIR" -maxdepth 1 -type f \( -name 'vntickets-*.dump' -o -name 'vntickets-*.dump.age' \) \
   | sort -r | tail -n +"$((RETENTION + 1))" | while read -r old; do
-  rm -f -- "$old"
+  rm -f -- "$old" "$old.sha256"
   echo "Removido backup antigo: $old"
 done
