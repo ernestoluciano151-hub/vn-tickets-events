@@ -43,7 +43,8 @@ class Redirected extends Error {
     super(`redirect:${url}`);
   }
 }
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
   redirect: (url: string) => {
     throw new Redirected(url);
   },
