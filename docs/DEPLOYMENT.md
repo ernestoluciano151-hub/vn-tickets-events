@@ -1,6 +1,6 @@
 # Implantação (VPS) — guia
 
-> Ensaiado de ponta a ponta num computador, com contentores isolados (ADR-0022); ainda não num servidor. Cada passo que toca DNS, firewall, SSH, certificados ou produção requer **autorização explícita**.
+> Ensaiado num computador, com contentores isolados (ADR-0022), e aplicado no VPS da Contabo a 29 e 30/12/2026 (servidor partilhado), em `https://tickets.vninvoice.co.ao`, com pagamentos e emails simulados. Cada passo que toca DNS, firewall, SSH, certificados ou produção requer **autorização explícita**.
 
 ## Dois modos
 | | Servidor só para esta app | **Servidor partilhado** (ADR-0024) |
@@ -23,7 +23,11 @@ git clone <repositório privado> vn-tickets && cd vn-tickets
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w node:24-bookworm-slim \
   node --no-warnings scripts/setup-env.ts --production --url https://<domínio>
 ```
-Num servidor partilhado, acrescentar `--behind-proxy`: a app fica na porta 3100 e o Nginx na 3180, só em `127.0.0.1` (confirmar antes com `ss -ltn` que estão livres). O repositório é privado: o servidor precisa de uma chave de leitura (*deploy key*) só deste repositório.
+Num servidor partilhado, acrescentar `--behind-proxy`: a app fica na porta 3100 e o Nginx na 3180, só em `127.0.0.1` (confirmar antes com `ss -ltn` que estão livres). O repositório é privado. O servidor da Contabo não tem acesso ao GitHub: o código vai num *bundle*, que é o `origin` do clone. No Mac, em `main` atualizado:
+```bash
+git bundle create /tmp/vn-tickets.bundle main HEAD && scp /tmp/vn-tickets.bundle deploy@<servidor>:vn-tickets.bundle
+```
+No servidor, a primeira vez é `git clone ~/vn-tickets.bundle /srv/vn-tickets`; depois, basta `git pull`. A alternativa é uma chave de leitura (*deploy key*) só deste repositório.
 
 Cria o `.env` (permissões 600) com segredos aleatórios, sem os mostrar, e já com `NODE_ENV=production`, `TRUST_PROXY_HOPS=1` e sem base de testes nem dados de demonstração. Ficam por decidir: `PAYMENTS_MODE=mock` até haver gateway aprovado, `EMAIL_MODE=mock` até haver fornecedor (os emails **não chegam a ninguém**: recuperação de password, convites e avisos só se veem em `/admin/emails`) e `BACKUP_AGE_RECIPIENT` (secção 5).
 
@@ -55,7 +59,7 @@ O `deploy.sh` arranca o Nginx em contentor sozinho, porque `PROXY_HOST_PORT` est
    ```bash
    docker run --rm -v "$PWD/Caddyfile":/etc/caddy/Caddyfile:ro caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile
    ```
-4. **Aplicar:** `docker compose --env-file app.env up -d --force-recreate --no-deps caddy`. **Interrompe também o VN INVOICE** durante uns segundos. É preciso recriar: o Caddyfile está montado como ficheiro, e um ficheiro substituído não chega ao contentor com um simples `reload`.
+4. **Aplicar sem parar o VN INVOICE:** `docker exec -i vn-invoice-caddy-1 caddy reload --config - --adapter caddyfile < Caddyfile`. O ficheiro vai pela entrada porque está montado como ficheiro: um `reload` normal volta a ler o antigo. Se for recusado, o Caddy mantém o que está no ar. Se o certificado falhar com «No such authorization» (404 da Let's Encrypt, visto a 30/12/2026), repetir uma ou duas vezes com `reload --force`.
 5. **Voltar atrás:** repor o Caddyfile anterior e repetir o passo 4. O VN INVOICE não depende de nada do VN Tickets; com este parado, só `tickets.` responde 502.
 
 **IP do visitante.** O Caddy só aceita o `CF-Connecting-IP` da Cloudflare a ligações que vêm dos endereços dela, e entrega esse IP ao Nginx. Se a Cloudflare mudar a [lista](https://www.cloudflare.com/ips/), atualizar o Caddyfile: sem isso, os visitantes que entram pelos endereços novos contam todos como um só IP e podem ser recusados.
@@ -71,15 +75,49 @@ O `deploy.sh` arranca o Nginx em contentor sozinho, porque `PROXY_HOST_PORT` est
 - Fluxo completo em modo mock: compra → bilhete → check-in.
 
 ## 5. Backups
-- `bash scripts/backup.sh` diário por cron (retenção local 14); com `BACKUP_METRICS_DIR` para o alerta de atraso (secção 6).
-- **Cifra.** Num computador de confiança, **fora do servidor**: `age-keygen -o vn-backups.key`. Guardar esse ficheiro num cofre (sem ele os backups não se recuperam) e pôr só a chave pública (`age1…`) em `BACKUP_AGE_RECIPIENT` no `.env`. Os ficheiros passam a `.dump.age`; sem a variável, o script avisa que o backup ficou em claro.
-- Copiar `backups/` para armazenamento off-site (destino por decidir). Só copiar ficheiros `.dump.age`.
-- Drill mensal, de preferência noutra máquina, para a chave privada não passar pelo servidor:
-  ```bash
-  BACKUP_AGE_IDENTITY=/caminho/vn-backups.key bash scripts/restore.sh backups/<ficheiro>.dump.age vntickets_restore_check
-  ```
-  Cria uma base nova, nunca sobrescreve, e confirma a chave e o ficheiro inteiro antes de a criar. Apagar no fim a base de verificação e a cópia da chave.
-- O `.env` **não** vai no backup. Guardar à parte, no cofre: `MFA_ENCRYPTION_KEY`, `ORDER_ACCESS_SECRET` e as chaves de assinatura dos bilhetes. Com uma chave de assinatura nova, os QR já emitidos deixam de ser aceites.
+`scripts/backup.sh` faz o `pg_dump`, cifra-o com `age`, envia-o para fora do servidor com o `rclone` e guarda os últimos 14 no servidor. O `deploy.sh update` corre-o antes de migrar: se falhar, a atualização para e a versão antiga continua a servir.
+
+| Variável (`.env`) | Para quê |
+|---|---|
+| `BACKUP_AGE_RECIPIENT` | Chave **pública** (`age1…`). Vazia: o ficheiro fica em claro, com aviso |
+| `BACKUP_REMOTE` | Destino (`offsite:vn-tickets-backups`). Vazio: fica só no servidor. Sem cifra, o script recusa-se a enviar |
+
+**1. Chave, no Mac, nunca no servidor.** Própria do VN Tickets, para uma fuga não abrir as cópias dos dois produtos:
+```bash
+age-keygen -o ~/vn-tickets-backup.key
+```
+Guardar o conteúdo na app Palavras-passe e no porta-chaves (o comando pede a chave duas vezes sem a mostrar; colar só a linha `AGE-SECRET-KEY-1…`):
+```bash
+security add-generic-password -a vn-tickets -s vn-tickets-backup-age -l "VN Tickets, chave age dos backups" -w
+```
+Este comando tem de mostrar a mesma `age1…` do ficheiro. Só depois se apaga `~/vn-tickets-backup.key`. **Sem a chave privada, nenhum backup abre.**
+```bash
+security find-generic-password -s vn-tickets-backup-age -w | age-keygen -y
+```
+
+**2. Destino: Backblaze B2**, como no VN INVOICE, com contentor e chave próprios. No site da Backblaze: contentor **privado** `vn-tickets-backups` (o nome é global; se estiver ocupado, escolher outro), Object Lock e cifra ligados, retenção Compliance de 30 dias, ciclo de vida de 90 dias (prazo provisório). Em «Application Keys», uma chave «Read and Write» só para esse contentor.
+
+**3. No servidor.** A chave da Backblaze entra sem aparecer no ecrã nem no histórico:
+```bash
+install -d -m 700 ~/.config/vn-tickets && install -m 600 /dev/null ~/.config/vn-tickets/rclone.conf
+read -rp 'keyID: ' ID && read -rsp 'applicationKey: ' K && echo && [ -n "$ID" ] && [ -n "$K" ] && printf '[offsite]\ntype = b2\naccount = %s\nkey = %s\nhard_delete = false\n' "$ID" "$K" > ~/.config/vn-tickets/rclone.conf && echo gravado; unset ID K
+rclone --config ~/.config/vn-tickets/rclone.conf ls offsite:vn-tickets-backups
+```
+Preencher as duas variáveis no `.env` e correr `bash scripts/backup.sh` à mão: tem de terminar com «Enviado para …». Cron do utilizador `deploy`, às 03:45 UTC (04:45 em Luanda), meia hora depois do VN INVOICE:
+```
+45 3 * * * cd /srv/vn-tickets && bash scripts/backup.sh >> /srv/vn-tickets/backups/backup.log 2>&1
+```
+Com a monitorização ligada, juntar `BACKUP_METRICS_DIR` (secção 6). Sem ela, **ninguém é avisado de uma falha**: ver o `backup.log`. Se a Backblaze estiver em baixo e for preciso atualizar com urgência, `BACKUP_REMOTE= bash scripts/deploy.sh update` faz só a cópia local.
+
+**4. Ensaio de restauro**, antes de haver dados reais e todos os meses, no Mac, para a chave privada não passar pelo servidor. Descarregar o `.dump.age` e o `.sha256` para `backups/` e:
+```bash
+(cd backups && shasum -a 256 -c <ficheiro>.dump.age.sha256)
+security find-generic-password -s vn-tickets-backup-age -w | age -d -i - -o backups/ensaio.dump backups/<ficheiro>.dump.age
+bash scripts/restore.sh backups/ensaio.dump vntickets_restore_check
+```
+O restauro cria uma base nova e nunca sobrescreve. No fim, apagar a base de verificação e `backups/ensaio.dump` (dados em claro).
+
+O `.env` **não** vai no backup. Guardar à parte, no cofre: `MFA_ENCRYPTION_KEY`, `ORDER_ACCESS_SECRET` e as chaves de assinatura dos bilhetes. Com uma chave de assinatura nova, os QR já emitidos deixam de ser aceites.
 
 ## 6. Monitorização (ADR-0015)
 
@@ -140,7 +178,7 @@ bash scripts/deploy.sh status              # versão em uso e imagens disponíve
 bash scripts/deploy.sh rollback <versão>   # volta a uma imagem já construída
 ```
 - Se a construção, o backup ou a migração falharem, a versão antiga continua a servir. Se a nova arrancar mas não ficar saudável, o script para e mostra o comando para voltar atrás.
-- Há instância única (ADR-0006): a troca interrompe o serviço durante alguns segundos (5 a 8 s nos ensaios). Não atualizar durante um evento; os terminais em modo offline continuam a validar (ADR-0009).
+- Há instância única (ADR-0006): a troca interrompe o serviço durante alguns segundos (5 a 8 s nos ensaios; cerca de 20 s no servidor a 30/12/2026). Não atualizar durante um evento; os terminais em modo offline continuam a validar (ADR-0009).
 - **O rollback não mexe na base de dados.** As migrações têm de ser aditivas e compatíveis com a versão anterior (expand → migrate → contract). Restaurar um backup perde as vendas feitas entretanto: é o último recurso.
 - Cada versão ocupa disco. Manter as duas ou três últimas e apagar as outras com `docker image rm vn-tickets-app:<versão> vn-tickets-migrate:<versão>`.
 
