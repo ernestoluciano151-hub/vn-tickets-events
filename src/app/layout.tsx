@@ -14,6 +14,9 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: { default: "VN TICKETS & EVENTS", template: "%s · VN TICKETS" },
   description: "Bilhética, credenciação e check-in para eventos em Angola e Portugal.",
+  // O tradutor do navegador troca os nós de texto e o React falha na atualização seguinte
+  // (NotFoundError em insertBefore/removeChild): a página cai no ecrã de erro.
+  other: { google: "notranslate" },
 };
 
 export const viewport: Viewport = {
@@ -26,7 +29,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // Ler headers torna todas as páginas dinâmicas — necessário para a CSP com nonce.
   await headers();
   return (
-    <html lang="pt-PT" className={`${inter.variable} ${jakarta.variable}`}>
+    <html lang="pt-PT" translate="no" className={`${inter.variable} ${jakarta.variable}`}>
       <body className="min-h-dvh">
         <a
           href="#conteudo"
